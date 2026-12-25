@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pune 2 network transport</title>
+    <style>
+      body { background: #101927; color: white; font: 16px system-ui, sans-serif; padding: 1rem; }
+      label { display: block; margin: 1rem 0; }
+      input, select, button { font: inherit; }
+      pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    </style>
+  </head>
+  <body>
+    <h1>Network transport</h1>
+    <p>Open this page in two tabs, join the same room, then send a broadcast or select a peer and send a targeted message. Requires HTTPS or localhost.</p>
+    <label>Room <input id="room" value="transport-demo"></label>
+    <button id="join">Join</button>
+    <button id="leave" disabled>Leave</button>
+    <label>Message <input id="message" value="Hello from Pune 2"></label>
+    <button id="broadcast" disabled>Broadcast</button>
+    <label>Target <select id="target"></select></label>
+    <button id="send" disabled>Send to target</button>
+    <pre id="log" aria-live="polite"></pre>
+    <script type="module">
+      import { TrysteroTransport } from '../src/net/trystero.ts';
+
+      const room = document.querySelector('#room');
+      const join = document.querySelector('#join');
+      const leave = document.querySelector('#leave');
+      const message = document.querySelector('#message');
+      const broadcast = document.querySelector('#broadcast');
+      const target = document.querySelector('#target');
+      const send = document.querySelector('#send');
+      const log = document.querySelector('#log');
+      let transport;
+      const write = (text) => { log.textContent += `${text}\n`; };
+      const update = () => {
+        join.disabled = !!transport;
+        leave.disabled = !transport;
+        broadcast.disabled = !transport;
+        send.disabled = !transport || !target.options.length;
+      };
+      const disconnect = () => {
+        transport?.close();
+        transport = undefined;
+        target.replaceChildren();
+        update();
+      };
+      join.addEventListener('click', async () => {
+        join.disabled = true;
+        try {
+          transport = await TrysteroTransport.connect(room.value);
+          transport.onPeerJoin((peerId) => {
+            const option = document.createElement('option');
+            option.value = peerId;
+            option.textContent = peerId;
+            target.append(option);
+            write(`Joined: ${peerId}`);
+            update();
+          });
+          transport.onPeerLeave((peerId) => {
+            for (const option of target.options) if (option.value === peerId) option.remove();
+            write(`Left: ${peerId}`);
+            update();
+          });
+          transport.onMessage((peerId, msg) => write(`From ${peerId}: ${JSON.stringify(msg)}`));
+          write(`Joining room: ${room.value.trim()} as ${transport.selfId}`);
+        } catch (error) {
+          write(`Error: ${error.message}`);
+        } finally {
+          update();
+        }
+      });
+      leave.addEventListener('click', () => { disconnect(); write('Left room'); });
+      broadcast.addEventListener('click', () => {
+        transport.broadcast({ type: 'join-refused', reason: message.value });
+        write(`Broadcast: ${message.value}`);
+      });
+      send.addEventListener('click', () => {
+        transport.send(target.value, { type: 'join-refused', reason: message.value });
+        write(`To ${target.value}: ${message.value}`);
+      });
+      window.addEventListener('pagehide', disconnect, { once: true });
+    </script>
+  </body>
+</html>

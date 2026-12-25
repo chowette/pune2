@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pune 2 menu fixture</title>
+    <style>
+      body { margin: 0; background: #101927; color: white; font: 16px system-ui, sans-serif; }
+      main { padding: 1rem; }
+      .samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem; }
+      .sample-pair { display: flex; gap: .5rem; }
+      .sample { display: block; width: 4.5rem; text-align: center; cursor: pointer; }
+      .sample input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+      .sample input:focus-visible ~ .worm-art { outline: 2px solid currentColor; }
+      .sample > span:last-child { display: block; color: white; font-size: .75rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Menu artwork fixture</h1>
+      <p>Each default color starts in both states. Click or press Space to toggle.</p>
+      <div class="samples" id="samples"></div>
+      <h2>Live menu shell</h2>
+      <p id="result" role="status"></p>
+      <div id="menu"></div>
+    </main>
+    <script type="module" src="./menu.ts"></script>
+  </body>
+</html>

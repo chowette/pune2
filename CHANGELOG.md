@@ -1,0 +1,29 @@
+# Changelog - Pune 2
+
+## 0.7.0 - 2026-12-25
+
+First public release.
+
+### Game
+
+- Steer your worm, avoid walls and trails, and be the last one alive. Trails have gaps you can slip through.
+- Play in a walled or wrap-around arena, with optional obstacles.
+- Turn on optional bonuses that help you, hinder the others or clear the board, and tune each of them.
+- Choose a neon or a flat oldschool look, with sound effects you can turn off.
+
+### Players and controls
+
+- Play with 2 to 6 players on one keyboard, using rebindable keys or gamepads.
+- Use phones as controllers by scanning a QR code.
+- Give each player a color and controls. Menus work with mouse, keyboard or gamepad.
+
+### Online
+
+- Play with up to 8 players by sharing a room link or QR code, mixing local and remote players on each computer.
+- Watch a match as an observer, or join once the room reopens.
+- Stay in the same room between matches, with shared pause and resume.
+
+### After the match
+
+- Compare scores, survival and player totals, and look back at the arena at the end of every round.
+- Download a replay file of a local or hosted match.

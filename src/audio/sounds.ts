@@ -1,0 +1,30 @@
+/** Paths relative to sounds/. */
+export const sounds = {
+  death: [
+    'death/death-1.ogg',
+    'death/death-2.ogg',
+    'death/death-3.ogg',
+    'death/death-4.ogg',
+    'death/death-5.ogg',
+    'death/death-6.ogg',
+    'death/death-7.ogg',
+    'death/death-8.ogg',
+    'death/death-9.ogg',
+  ],
+  gap: [
+    'gap/gap-1.ogg',
+    'gap/gap-2.ogg',
+    'gap/gap-3.ogg',
+    'gap/gap-4.ogg',
+    'gap/gap-5.ogg',
+    'gap/gap-6.ogg',
+    'gap/gap-7.ogg',
+    'gap/gap-8.ogg',
+  ],
+  red: ['red/red-1.ogg', 'red/red-2.ogg', 'red/red-3.ogg'],
+  yellow: ['yellow/yellow-1.ogg', 'yellow/yellow-2.ogg', 'yellow/yellow-3.ogg'],
+  green: ['green/green-1.ogg', 'green/green-3.ogg', 'green/green-4.ogg'],
+  cyan: ['cyan/cyan-1.ogg', 'cyan/cyan-2.ogg', 'cyan/cyan-3.ogg', 'cyan/cyan-4.ogg'],
+  blue: ['blue/blue-1.ogg', 'blue/blue-2.ogg', 'blue/blue-3.ogg'],
+  purple: ['purple/purple-1.ogg', 'purple/purple-2.ogg', 'purple/purple-3.ogg'],
+} as const;

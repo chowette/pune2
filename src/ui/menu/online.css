@@ -1,0 +1,88 @@
+.menu-online {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1rem;
+  margin: 0 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.menu-online__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.menu-online__line input {
+  width: 12rem;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.menu-online__room,
+.menu-online__status {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+.menu-online__status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.menu-online__status p {
+  margin: 0;
+}
+
+.menu-online__room h3 {
+  margin: 0 0 0.5rem;
+}
+
+.menu-online__note {
+  margin: 0 0 0.5rem;
+  font-style: italic;
+}
+
+.menu-online__computers > li + li {
+  margin-top: 0.35rem;
+}
+
+.menu-online__computers > li > span {
+  font-weight: bold;
+}
+
+.menu-online__invite {
+  margin-top: 0.5rem;
+}
+
+.menu-player:has(.menu-player__toggle input[aria-invalid="true"]) {
+  border-color: #ff9a9a;
+}
+
+.menu-player__toggle input[aria-invalid="true"] ~ .menu-player__caption::after {
+  content: " — change not accepted";
+  display: block;
+  color: #ff9a9a;
+}
+
+.menu-qr {
+  display: grid;
+  gap: .4rem;
+  justify-items: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.menu-qr img {
+  max-width: 100%;
+  height: auto;
+  background: white;
+  image-rendering: pixelated;
+}
+
+.menu-phone p {
+  margin: .25rem 0;
+}

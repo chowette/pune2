@@ -1,0 +1,120 @@
+.worm-art {
+  display: inline-block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  vertical-align: middle;
+}
+
+.worm-art__awake,
+.worm-art__asleep,
+.worm-art__ground,
+.worm-art__figure,
+.worm-art__fill,
+.worm-art__ink {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.worm-art__awake {
+  display: none;
+}
+
+input:checked ~ .worm-art .worm-art__awake {
+  display: block;
+}
+
+input:checked ~ .worm-art .worm-art__asleep {
+  display: none;
+}
+
+.worm-art__ground,
+.worm-art__ink {
+  background: center / contain no-repeat;
+}
+
+.worm-art__awake .worm-art__ground {
+  background-image: url('./art/worm-ground.svg');
+}
+
+.worm-art__asleep .worm-art__ground {
+  background-image: url('./art/sleep-ground.svg');
+}
+
+.worm-art__fill {
+  background-color: currentColor;
+  mask: center / contain no-repeat;
+  -webkit-mask: center / contain no-repeat;
+}
+
+.worm-art__awake .worm-art__fill {
+  mask-image: url('./art/worm-fill.svg');
+  -webkit-mask-image: url('./art/worm-fill.svg');
+}
+
+.worm-art__awake .worm-art__ink {
+  background-image: url('./art/worm-ink.svg');
+}
+
+.worm-art__z--1 .worm-art__fill {
+  mask-image: url('./art/sleep-1-fill.svg');
+  -webkit-mask-image: url('./art/sleep-1-fill.svg');
+}
+
+.worm-art__z--1 .worm-art__ink {
+  background-image: url('./art/sleep-1-ink.svg');
+}
+
+.worm-art__z--2 .worm-art__fill {
+  mask-image: url('./art/sleep-2-fill.svg');
+  -webkit-mask-image: url('./art/sleep-2-fill.svg');
+}
+
+.worm-art__z--2 .worm-art__ink {
+  background-image: url('./art/sleep-2-ink.svg');
+}
+
+.worm-art__z--3 .worm-art__fill {
+  mask-image: url('./art/sleep-3-fill.svg');
+  -webkit-mask-image: url('./art/sleep-3-fill.svg');
+}
+
+.worm-art__z--3 .worm-art__ink {
+  background-image: url('./art/sleep-3-ink.svg');
+}
+
+.worm-art__awake .worm-art__figure {
+  animation: worm-bob 3s ease-in-out infinite;
+}
+
+.worm-art__asleep .worm-art__z {
+  animation: worm-wave 3.3s ease-in-out var(--worm-z-delay, 0s) infinite;
+}
+
+.worm-art__z--1 {
+  --worm-z-delay: 0s;
+}
+
+.worm-art__z--2 {
+  --worm-z-delay: -1.1s;
+}
+
+.worm-art__z--3 {
+  --worm-z-delay: -2.2s;
+}
+
+@keyframes worm-bob {
+  50% { transform: translateY(-2%); }
+}
+
+@keyframes worm-wave {
+  50% { transform: translateY(-3%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .worm-art__awake .worm-art__figure,
+  .worm-art__asleep .worm-art__z {
+    animation: none;
+  }
+}

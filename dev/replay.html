@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pune 2 replay determinism</title>
+    <style>
+      body { margin: 2rem; background: #080d16; color: #eee; font: 16px sans-serif; }
+      table { border-collapse: collapse; font: 14px monospace; }
+      th, td { padding: .2rem .8rem; text-align: left; }
+      th { border-bottom: 1px solid #888; }
+      .mismatch, .error { color: #ff8e8e; }
+      .match { color: #a4e7b0; }
+    </style>
+  </head>
+  <body>
+    <h1>Replay determinism</h1>
+    <p>Generated browser hashes compared with the Node replay references, one per tick.</p>
+    <p id="status" role="status">Running replays…</p>
+    <main id="results"></main>
+    <script type="module" src="./replay.ts"></script>
+  </body>
+</html>

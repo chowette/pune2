@@ -1,0 +1,310 @@
+:root {
+  --menu-glow: 0 0 0.6rem currentColor;
+}
+
+:root[data-look="oldschool"] {
+  --menu-glow: none;
+}
+
+.menu {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  max-width: 76rem;
+  margin: auto;
+  padding: 0.75rem 1rem 0;
+  color: #b7eeff;
+  background: #080d16;
+  font-family: system-ui, sans-serif;
+}
+
+.menu h1,
+.menu h2,
+.menu legend,
+.menu summary {
+  text-shadow: var(--menu-glow);
+}
+
+.menu-panel {
+  margin: 1rem 0;
+}
+
+.menu-panel summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.menu-panel summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.menu-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.menu-group {
+  display: grid;
+  gap: 0.7rem;
+  min-width: 0;
+  margin: 1rem 0;
+  border: 1px solid currentColor;
+  box-shadow: var(--menu-glow);
+}
+
+.menu-group label,
+.menu-group .menu-field {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.menu-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.menu-stepper__value:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.menu-players {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.menu-players__note {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.menu .menu-players__reset {
+  justify-self: start;
+}
+
+.menu-player {
+  min-width: 0;
+  padding: 0.5rem;
+  border: 1px solid currentColor;
+  box-shadow: var(--menu-glow);
+}
+
+.menu-group .menu-player__toggle {
+  display: block;
+  cursor: pointer;
+  text-align: center;
+}
+
+.menu-player__toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.menu-player__toggle input:focus-visible ~ .worm-art {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.menu[data-input="pad"] :focus,
+.menu[data-input="pad"] .menu-player__toggle input:focus ~ .worm-art {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.menu-player__caption {
+  display: block;
+  font-weight: bold;
+}
+
+.menu-player__fields {
+  display: none;
+}
+
+.menu-player:has(.menu-player__toggle input:checked) .menu-player__fields {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.menu-player__color input {
+  width: 100%;
+}
+
+.menu-player__swatch {
+  display: inline-block;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+}
+
+.menu-player__keys > div,
+.menu-binding-pair,
+.menu-binding-actions {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.menu-player__keys > div {
+  margin-top: 0.5rem;
+}
+
+.menu-binding-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.menu-binding-actions {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.5rem), 1fr));
+}
+
+.menu .menu-binding-pair button {
+  width: 100%;
+}
+
+.menu .menu-binding-pair button,
+.menu .menu-secondary {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.menu .menu-secondary {
+  font-size: 0.75rem;
+  background: transparent;
+  padding: 0.2rem;
+}
+
+.menu-player__keys [role="alert"] {
+  color: #ff9a9a;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 52rem) {
+  .menu-players {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 30rem) {
+  .menu-players {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.menu input,
+.menu select,
+.menu button {
+  min-width: 0;
+  color: inherit;
+  background: #101e2b;
+  border: 1px solid currentColor;
+  padding: 0.35rem;
+}
+
+.menu input:focus-visible,
+.menu select:focus-visible,
+.menu button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  box-shadow: var(--menu-glow);
+}
+
+.menu :disabled {
+  opacity: 0.5;
+}
+
+.menu-error {
+  color: #ff9a9a;
+}
+
+.menu header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+}
+
+.menu header p {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.menu .menu-sound {
+  min-width: 6rem;
+}
+
+.menu h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+}
+
+.menu button {
+  margin: 0.3rem;
+  cursor: pointer;
+}
+
+.menu :is(button, input, select, summary, [role="spinbutton"], label, .menu-field) {
+  scroll-margin-bottom: var(--menu-footer-height, 6rem);
+}
+
+.menu-footer :is(button, input, select, summary, [role="spinbutton"], label, .menu-field) {
+  scroll-margin-bottom: 0;
+}
+
+.menu-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: auto;
+  padding: 0.5rem 0;
+  background: #080d16;
+  border-top: 1px solid #354655;
+}
+
+.menu-footer p {
+  margin: 0;
+  text-align: center;
+}
+
+.menu-footer button {
+  padding: 0.6rem 1.15rem;
+  font-size: 1.15rem;
+  font-weight: bold;
+}
+
+.menu-result-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.menu-result {
+  color: #fff3a6;
+  margin: 0;
+}
+
+.menu [hidden] {
+  display: none;
+}

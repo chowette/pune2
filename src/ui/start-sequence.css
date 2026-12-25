@@ -1,0 +1,33 @@
+.start-sequence {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: white;
+}
+
+.start-sequence__content {
+  max-width: 90%;
+  font: 700 clamp(1.25rem, 3vw, 2.5rem)/1.2 system-ui, sans-serif;
+  text-align: center;
+  text-shadow: var(--hud-glow);
+}
+
+.start-sequence__content--digits {
+  font-family: DSEG7Classic, ui-monospace, monospace;
+  font-size: clamp(4rem, 12vw, 9rem);
+}
+
+.name-tags {
+  position: absolute;
+  inset: 0;
+}
+
+.name-tags__name {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  font: 700 1rem/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+  text-shadow: var(--hud-glow);
+}

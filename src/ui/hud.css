@@ -1,0 +1,165 @@
+@font-face {
+  font-family: DSEG7Classic;
+  src: url('/fonts/DSEG7Classic-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --hud-width: min(15rem, 40vw);
+  --hud-score-size: 48px;
+  --hud-stat-size: 24px;
+  --hud-label-size: 16px;
+  --hud-glow: 0 0 .4rem currentColor;
+}
+
+:root[data-look="oldschool"] {
+  --hud-glow: none;
+}
+
+.hud {
+  position: absolute;
+  inset: 0 0 0 auto;
+  box-sizing: border-box;
+  width: var(--hud-width);
+  padding: .75rem;
+  overflow-y: auto;
+  background: rgb(8 13 22 / 90%);
+  font: var(--hud-label-size)/1.3 system-ui, sans-serif;
+}
+
+.hud-player {
+  box-sizing: border-box;
+  margin-bottom: .5rem;
+  padding: .5rem .75rem;
+  border-left: .3rem solid var(--player-color);
+  background: #18212e;
+  color: var(--player-color);
+  overflow-wrap: anywhere;
+}
+
+.hud-observing {
+  margin: 0 0 .25rem;
+}
+
+.hud-player__name {
+  font-weight: 700;
+}
+
+.hud[data-chips="true"]:not([data-compact="true"]) .hud-player__name {
+  display: inline;
+}
+
+.hud-player__chips:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: .25em;
+  margin-left: .35em;
+  font-size: var(--hud-label-size);
+  line-height: inherit;
+  white-space: nowrap;
+}
+
+.hud-player__chip {
+  display: inline-flex;
+  align-items: center;
+  color: var(--chip-color);
+  text-shadow: var(--hud-glow);
+}
+
+.hud-player__chip svg {
+  width: .75em;
+  height: .75em;
+  fill: currentColor;
+}
+
+.hud-player__score {
+  font-size: var(--hud-score-size);
+  line-height: 1.1;
+}
+
+.hud-player__label {
+  font-size: var(--hud-label-size);
+}
+
+.hud-player__value {
+  position: relative;
+  display: inline-block;
+  font-family: DSEG7Classic, ui-monospace, monospace;
+  font-size: var(--hud-stat-size);
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow: var(--hud-glow);
+}
+
+.hud-player__score .hud-player__value {
+  font-size: var(--hud-score-size);
+}
+
+.hud-player__value::before {
+  position: absolute;
+  inset: 0;
+  content: attr(data-ghost);
+  opacity: .15;
+  white-space: pre;
+  text-shadow: none;
+  pointer-events: none;
+}
+
+/* Fit seven or eight players from an 800 × 426 CSS viewport.
+   Tracks keep their content minimum at any height, so shorter panels scroll. */
+.hud[data-compact="true"] {
+  --hud-score-size: 17px;
+  --hud-stat-size: 11px;
+  --hud-label-size: 11px;
+  display: grid;
+  grid-auto-rows: minmax(min-content, 1fr);
+  gap: .2rem;
+  padding: .35rem;
+  line-height: 1.1;
+}
+
+.hud[data-compact="true"][data-observing="true"] {
+  grid-template-rows: auto;
+}
+
+.hud[data-compact="true"] .hud-player {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  gap: 1px .4rem;
+  margin: 0;
+  padding: .1rem .4rem;
+}
+
+.hud[data-compact="true"][data-chips="true"] .hud-player {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.hud[data-compact="true"] .hud-player__chips:not([hidden]) {
+  margin-left: 0;
+}
+
+.hud[data-compact="true"] .hud-player__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud[data-compact="true"] .hud-player__score {
+  line-height: inherit;
+}
+
+.hud[data-compact="true"] .hud-player__stat {
+  display: flex;
+  align-items: center;
+  gap: .2rem;
+}
+
+.hud[data-compact="true"] .hud-player__stats {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px .5rem;
+}

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pune 2 effects fixture</title>
+    <style>
+      html, body { margin: 0; width: 100%; height: 100%; background: #080d16; }
+      canvas { display: block; width: 100%; height: 100%; }
+      #controls { position: fixed; top: .5rem; left: .5rem; color: white; font: 14px sans-serif; }
+      #status { display: block; margin-top: .5rem; }
+    </style>
+  </head>
+  <body>
+    <canvas id="arena"></canvas>
+    <div id="controls">
+      <button id="death" type="button">Death burst and trail flash</button>
+      <button id="gap" type="button">Gap sparks</button>
+      <button id="look" type="button">Switch look</button>
+      <label>Glow intensity
+        <select id="glow"><option>off</option><option>low</option><option>high</option></select>
+      </label>
+      <label>Performance
+        <select id="performance"><option>low</option><option>medium</option><option>high</option></select>
+      </label>
+      <span id="status">Starting renderer…</span>
+    </div>
+    <script type="module">
+      import { createFixture } from './fixtures.ts';
+      import { createRenderer } from '../src/render/index.ts';
+
+      const canvas = document.querySelector('#arena');
+      const status = document.querySelector('#status');
+      const glowSelect = document.querySelector('#glow');
+      const performanceSelect = document.querySelector('#performance');
+      const params = new URLSearchParams(location.search);
+      if (params.has('no-webgpu')) Object.defineProperty(navigator, 'gpu', { value: undefined });
+      try {
+        const renderer = await createRenderer(canvas);
+        const state = createFixture();
+        const pending = [];
+        let look = params.get('look') === 'oldschool' ? 'oldschool' : 'neon';
+        const requestedGlow = params.get('glow');
+        const requestedPerformance = params.get('performance');
+        glowSelect.value = ['off', 'low', 'high'].includes(requestedGlow) ? requestedGlow : 'high';
+        performanceSelect.value = ['low', 'medium', 'high'].includes(requestedPerformance) ? requestedPerformance : 'high';
+        glowSelect.disabled = look === 'oldschool';
+        renderer.setLook(look);
+        renderer.setGlow(glowSelect.value);
+        renderer.setPerformance(performanceSelect.value);
+        document.querySelector('#death').addEventListener('click', () => {
+          pending.push({ type: 'death', tick: state.tick, worm: 0 });
+        });
+        document.querySelector('#gap').addEventListener('click', () => {
+          pending.push({ type: 'gap-crossed', tick: state.tick, worm: 1, gateOwner: 0 });
+        });
+        document.querySelector('#look').addEventListener('click', () => {
+          look = look === 'neon' ? 'oldschool' : 'neon';
+          glowSelect.disabled = look === 'oldschool';
+          renderer.setLook(look);
+        });
+        glowSelect.addEventListener('change', () => renderer.setGlow(glowSelect.value));
+        performanceSelect.addEventListener('change', () => renderer.setPerformance(performanceSelect.value));
+        function frame() {
+          try {
+            const events = pending.splice(0);
+            renderer.render(state, state, 1, events);
+            for (const event of events) {
+              const key = event.type === 'death' ? 'deathEvents' : 'gapEvents';
+              document.body.dataset[key] = String(Number(document.body.dataset[key] || 0) + 1);
+            }
+            const backend = canvas.getContext('webgl2') ? 'webgl2' : 'webgpu';
+            status.textContent = `${backend} · ${look} · glow ${glowSelect.value} · performance ${performanceSelect.value}`;
+            document.body.dataset.backend = backend;
+            document.body.dataset.look = look;
+            document.body.dataset.glow = glowSelect.value;
+            document.body.dataset.performance = performanceSelect.value;
+            document.body.dataset.ready = 'true';
+            requestAnimationFrame(frame);
+          } catch (error) {
+            status.textContent = `Renderer failed: ${error}`;
+            document.body.dataset.ready = 'error';
+            document.body.dataset.error = String(error);
+            console.error(error);
+          }
+        }
+        frame();
+        window.addEventListener('pagehide', () => renderer.dispose(), { once: true });
+      } catch (error) {
+        status.textContent = `Renderer failed: ${error}`;
+        document.body.dataset.ready = 'error';
+        document.body.dataset.error = String(error);
+        console.error(error);
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pune 2 HUD fixture</title>
+    <style>
+      html, body { margin: 0; width: 100%; height: 100%; }
+      body { background: #101927; color: white; font: 16px system-ui, sans-serif; }
+      main { padding: 1rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>HUD fixture</h1>
+      <p>The side panel displays the sample match totals.</p>
+    </main>
+    <script type="module">
+      import { createFixture } from './hud.ts';
+      import { createHud } from '../src/ui/hud.ts';
+      import { applyLook } from '../src/ui/settings.ts';
+
+      applyLook(new URLSearchParams(location.search).get('look') === 'oldschool' ? 'oldschool' : 'neon', document.documentElement);
+      const hud = createHud(document.body);
+      hud.update(createFixture());
+      document.body.dataset.ready = 'true';
+      window.addEventListener('pagehide', () => hud.dispose(), { once: true });
+    </script>
+  </body>
+</html>

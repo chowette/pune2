@@ -1,0 +1,30 @@
+.pause {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  background: rgb(8 13 22 / 80%);
+  color: #b7eeff;
+}
+
+.pause[hidden] {
+  display: none;
+}
+
+.pause h2 {
+  text-shadow: var(--menu-glow);
+}
+
+.pause button {
+  color: inherit;
+  background: #101e2b;
+  border: 1px solid currentColor;
+  padding: 0.5rem 1rem;
+}
+
+.pause button:focus-visible {
+  box-shadow: var(--menu-glow);
+}

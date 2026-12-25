@@ -1,0 +1,24 @@
+{
+  "config": {
+    "arenaMode": "wrap-around",
+    "arenaWidth": 960,
+    "arenaHeight": 640,
+    "obstacles": false,
+    "startMode": "random",
+    "aimDurationTicks": 180,
+    "bonuses": { "enabled": false, "kinds": [] },
+    "slots": [
+      { "active": true, "name": "Player 1", "color": "#ff0000", "binding": { "kind": "key", "left": "KeyA", "right": "KeyD" } },
+      { "active": true, "name": "Player 2", "color": "#00ff00", "binding": { "kind": "key", "left": "ArrowLeft", "right": "ArrowRight" } },
+      { "active": true, "name": "Player 3", "color": "#0000ff", "binding": { "kind": "key", "left": "KeyF", "right": "KeyH" } }
+    ]
+  },
+  "seed": 123,
+  "ticks": 600,
+  "changes": [
+    { "tick": 200, "slot": 0, "input": 1 },
+    { "tick": 205, "slot": 0, "input": 0 },
+    { "tick": 320, "slot": 2, "input": 2 },
+    { "tick": 325, "slot": 2, "input": 0 }
+  ]
+}
