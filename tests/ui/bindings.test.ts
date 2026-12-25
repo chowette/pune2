@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GamepadInput } from '../../src/input/gamepad';
 import { KeyboardInput } from '../../src/input/keyboard';
@@ -131,6 +132,18 @@ function cardSetup(gamepad?: GamepadInput) {
 }
 
 describe('key bindings section', () => {
+  it('keeps saved bindings while touch layouts hide card controls and the hint', () => {
+    const { section, saved, note, slots } = cardSetup();
+    const before = saved.slots.map((slot) => slot.binding);
+    section.read(saved);
+    expect(section.write(saved).slots.map((slot) => slot.binding)).toEqual(before);
+    expect(note.textContent).toBeTruthy();
+    expect(elements(slots[0], 'button').length).toBeGreaterThan(0);
+    const css = readFileSync('src/ui/menu/menu.css', 'utf8');
+    expect(css).toContain('.menu[data-layout="phone"] .menu-player__keys');
+    expect(css).toContain('.menu[data-layout="tablet"] .menu-players__note');
+  });
+
   it('selects a phone per card and shows its assigned controller URL in local or online rooms', () => {
     const source = new EventTarget();
     const doc = new DocumentStub();

@@ -1,0 +1,14 @@
+{
+  "name": "Pune 2",
+  "short_name": "Pune 2",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#111a24",
+  "theme_color": "#111a24",
+  "icons": [
+    { "src": "./icons/worm.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "./icons/worm-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icons/worm-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

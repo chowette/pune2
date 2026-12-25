@@ -5,7 +5,8 @@ import { createReplayLog, saveToDevServer } from './replay/log';
 import { GamepadInput } from './input/gamepad';
 import { KeyboardInput } from './input/keyboard';
 import { PhoneInput } from './input/phone';
-import type { InputSource } from './input/types';
+import { TouchInput } from './input/touch';
+import type { InputSource, TickInput } from './input/types';
 import { startClientLoop, startLoop } from './loop';
 import { ClientSession } from './net/client-session';
 import { GUEST_RESUME_GRACE_MS, HostSession, RESUME_COUNTDOWN_MS } from './net/host-session';
@@ -37,6 +38,8 @@ import { applyLook, loadSettings } from './ui/settings';
 import { createStartSequence, introDurationMs } from './ui/start-sequence';
 import { recordRoundShots } from './ui/stats/round-shots';
 import { createStatsScreen } from './ui/stats/screen';
+import { resolveLayout } from './ui/touch/layout';
+import { createTouchScreen } from './ui/touch/screen';
 import type { Settings } from './ui/types';
 
 type Room = { transport: Transport } & (
@@ -71,6 +74,15 @@ async function main(): Promise<void> {
 
   const cursor = createCursor(document);
   const initialSettings = loadSettings();
+  function chooseLayout(settings: Settings) {
+    return resolveLayout(new URL(window.location.href).searchParams.get('layout'), settings.layout, {
+      coarse: window.matchMedia?.('(pointer: coarse)').matches ?? false,
+      hoverNone: window.matchMedia?.('(hover: none)').matches ?? false,
+      screen: { width: window.screen?.width ?? window.innerWidth ?? 0,
+        height: window.screen?.height ?? window.innerHeight ?? 0 },
+    });
+  }
+  let currentLayout = chooseLayout(initialSettings);
   setLanguage(initialSettings.language ?? detectLanguage(navigator.languages));
   applyLook(initialSettings.look, document.documentElement);
   const renderer = await createRenderer(canvas);
@@ -151,7 +163,7 @@ async function main(): Promise<void> {
     // Phones pair to their owning machine, not the gameplay room. Their
     // local slot stays the same even when the lobby assigns a global slot.
     phoneSlots = slots.map((slot, localSlot) => {
-      const player = observing ? { ...slot, active: false } : slot;
+      const player = observing || currentLayout !== 'desktop' ? { ...slot, active: false } : slot;
       const assigned = view?.players.find((entry) => entry.peerId === room?.transport.selfId && entry.localSlot === localSlot);
       return assigned ? { ...player, color: assigned.player.color } : player;
     });
@@ -263,7 +275,12 @@ async function main(): Promise<void> {
     menu.setGuestMode(false);
     returnToMenu(winner);
   }
-  function changeSettings(settings: Settings): void {
+  function changeSettings(next: Settings): void {
+    if (!match) {
+      currentLayout = chooseLayout(next);
+      document.documentElement.setAttribute('data-layout', currentLayout);
+    }
+    const settings = match ? next : menu.setLayout(currentLayout);
     applySettings(settings);
     if (room?.mode === 'host' && !match) {
       // A draft can have no local players, invalid fields, or be over the
@@ -376,7 +393,8 @@ async function main(): Promise<void> {
     match?.stop();
     match = undefined;
     observing = false;
-    syncPhones(menu.getSettings().slots);
+    if (currentLayout !== 'desktop' || chooseLayout(menu.getSettings()) !== 'desktop') changeSettings(menu.getSettings());
+    else syncPhones(menu.getSettings().slots);
     if (endClientMatch && room?.mode === 'client') room.lobby.endMatch();
     cursor.setMatchMode(false);
     menu.setReadOnly(false);
@@ -388,7 +406,8 @@ async function main(): Promise<void> {
   function startMatch(config: MatchConfig, seed: number, online?: { room: Room; start: LobbyStart }): void {
     closeStats();
     if (match) return;
-    const owned = online?.start.slots.filter(({ peerId }) => peerId === online.room.transport.selfId);
+    const owned = online?.start.slots.filter(({ peerId }) => peerId === online.room.transport.selfId)
+      .sort((a, b) => a.localSlot - b.localSlot);
     observing = online?.room.mode === 'client' && owned?.length === 0;
     if (observing) syncPhones(menu.getSettings().slots);
     stopMenuPoll();
@@ -398,6 +417,20 @@ async function main(): Promise<void> {
     const state = createMatch(config, seed);
     const recorder = createStatsRecorder(state.worms.map((worm) => worm.slot));
     const bindings = (online ? menu.getSettings().slots : config.slots).map((slot) => slot.binding);
+    const seated = online ? (owned ?? []).map(({ slot, localSlot }) => ({ slot, localSlot }))
+      : config.slots.flatMap((slot, index) => slot.active ? [{ slot: index, localSlot: index }] : []);
+    let touchInput: TouchInput | undefined;
+    const touchScreen = currentLayout === 'desktop' ? undefined : createTouchScreen(game, stage, {
+      mode: currentLayout,
+      slots: seated.map(({ slot }) => slot),
+      held: (seat) => touchInput?.held(seat) ?? 0,
+      onPause: () => match?.togglePause(),
+      onRelayout: () => pause.refreshRotation(),
+    });
+    if (touchScreen) {
+      overlay.style.display = 'none';
+      touchInput = new TouchInput(touchScreen.controls, touchScreen.layout, seated.map(({ localSlot }) => localSlot));
+    }
     const keyboard = observing ? undefined : new KeyboardInput(window, bindings);
     const gamepad = observing ? undefined : new GamepadInput(bindings);
     const input: InputSource = {
@@ -405,18 +438,23 @@ async function main(): Promise<void> {
         const keys = keyboard?.read() ?? [];
         const pads = gamepad?.read() ?? [];
         const phones = phoneRoom?.input?.read();
+        const touch = touchInput?.read() ?? [];
         return bindings.map((binding, index) => {
-          if (binding.kind === 'phone') return phones?.[index] ?? 0;
-          return binding.kind === 'gamepad' ? pads[index] : keys[index];
+          const other = binding.kind === 'phone' ? phones?.[index] ?? 0
+            : binding.kind === 'gamepad' ? pads[index] ?? 0 : keys[index] ?? 0;
+          return (other | (touch[index] ?? 0)) as TickInput;
         });
       },
       dispose() {
         keyboard?.dispose();
         gamepad?.dispose();
+        touchInput?.dispose();
       },
     };
-    const hud = createHud(overlay, observing, () => recorder.totals());
-    const sequence = createStartSequence(stage);
+    const hud = touchScreen ?? createHud(overlay, observing, () => recorder.totals());
+    const sequence = touchScreen
+      ? createStartSequence(stage, { skipEndMessages: true, rotation: touchScreen.arenaRotation })
+      : createStartSequence(stage);
     const roundShots = recordRoundShots(renderer, canvas);
     // Guests do not step the sim, so only local and host matches have a replay.
     const replayLog = online?.room.mode === 'client' ? undefined : createReplayLog(seed);
@@ -468,6 +506,11 @@ async function main(): Promise<void> {
     let pauseState: 'running' | 'paused' | 'countdown' = 'running';
     let observerMenu = false;
     let countdownTimer: ReturnType<typeof setTimeout> | undefined;
+    function pauseNames(): string[] {
+      return online
+        ? (owned ?? []).map(({ slot }) => config.slots[slot].name)
+        : config.slots.filter((slot) => slot.active).map((slot) => slot.name);
+    }
     function showPause(names: readonly string[], delay = 0): void {
       clearTimeout(countdownTimer);
       pauseState = 'paused';
@@ -507,7 +550,11 @@ async function main(): Promise<void> {
       if (online) online.room.lobby.abortMatch();
       returnToMenu();
     }
-    const pause = createPause(stage, { onResume: resume, onQuit: quit }, observing);
+    const pause = touchScreen
+      ? createPause(touchScreen.pauseHost, {
+        onResume: resume, onQuit: quit, onDismiss: () => match?.togglePause(),
+      }, observing, { rotation: touchScreen.pauseRotation })
+      : createPause(stage, { onResume: resume, onQuit: quit }, observing);
     if (online?.room.mode === 'client' && view) {
       const session = new ClientSession({
         epoch: online.start.epoch,
@@ -553,6 +600,26 @@ async function main(): Promise<void> {
       setLoopPaused = loop.setPaused;
     }
     let matchStopped = false;
+    let wakeLock: WakeLockSentinel | undefined;
+    let wakePending = false;
+    function requestWakeLock(): void {
+      if (!touchScreen || matchStopped || document.hidden || wakePending || (wakeLock && !wakeLock.released)) return;
+      if (!navigator.wakeLock) return;
+      wakePending = true;
+      void navigator.wakeLock.request('screen').then((lock) => {
+        wakePending = false;
+        if (matchStopped || document.hidden) { void lock.release(); return; }
+        wakeLock = lock;
+        lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = undefined; }, { once: true });
+      }).catch(() => { wakePending = false; });
+    }
+    function visibilityChanged(): void {
+      if (!document.hidden) requestWakeLock();
+      else if (!online) {
+        if (pauseState === 'countdown') showPause(pauseNames());
+        else if (pauseState === 'running') match?.togglePause();
+      }
+    }
     match = {
       togglePause() {
         if (observing) {
@@ -567,9 +634,7 @@ async function main(): Promise<void> {
         if (pauseState === 'paused') {
           resume();
         } else {
-          const names = online
-            ? (owned ?? []).map(({ slot }) => config.slots[slot].name)
-            : config.slots.filter((slot) => slot.active).map((slot) => slot.name);
+          const names = pauseNames();
           if (hostSession) hostSession.pause(names);
           else showPause(names);
         }
@@ -586,11 +651,20 @@ async function main(): Promise<void> {
         clearTimeout(countdownTimer);
         stopLoop();
         input.dispose();
-        hud.dispose();
         sequence.dispose();
         pause.dispose();
+        hud.dispose();
+        if (touchScreen) {
+          overlay.style.display = '';
+          document.removeEventListener('visibilitychange', visibilityChanged);
+          if (wakeLock) void wakeLock.release().catch(() => {});
+        }
       },
     };
+    if (touchScreen) {
+      document.addEventListener('visibilitychange', visibilityChanged);
+      requestWakeLock();
+    }
   }
   const onlineSection = createOnlineSection({
     async create(requestedCode) {
@@ -642,6 +716,10 @@ async function main(): Promise<void> {
   onlineSection.reveal();
   changeSettings(menu.getSettings());
   startMenuPoll();
+  const onResize = (): void => {
+    if (!match) changeSettings(menu.getSettings());
+  };
+  window.addEventListener('resize', onResize);
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (statsScreen) {
@@ -691,6 +769,7 @@ async function main(): Promise<void> {
     bindingsSection.setReadOnly(true);
     gamepadCapture.dispose();
     window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('resize', onResize);
     menu.dispose();
     cursor.dispose();
     renderer.dispose();

@@ -10,6 +10,7 @@ import type { MatchConfig } from '../../sim/types';
 import { colorHue, hueDistance, MIN_HUE_DISTANCE } from '../hue';
 import { BONUS_OPTIONS, defaultSettings, GAMEPLAY_SLIDERS, loadSettings, saveSettings, validBonusValue, validGameplayValue } from '../settings';
 import type { MenuCue, MenuSection, Settings } from '../types';
+import type { Layout } from '../touch/layout';
 import { pickNext } from './navigation';
 import type { Direction, SpatialCandidate } from './navigation';
 import { createOptionsSection } from './options';
@@ -99,6 +100,7 @@ export interface MenuShell {
   setAssignedColors(assignments: readonly (AssignedColor | undefined)[] | null): void;
   /** Show the host's Gameplay controls without changing the saved local choices. */
   setGuestGameplay(config: MatchConfig | null): void;
+  setLayout(layout: Layout): Settings;
   getSettings(): Settings;
   dispose(): void;
 }
@@ -695,6 +697,19 @@ export function createMenuShell(root: HTMLElement, options: MenuShellOptions): M
       } : settings.options;
       optionsSection.readGameplay(options);
       panelSections.forEach((section) => section.read({ ...settings, options }));
+    },
+    setLayout(layout) {
+      panel.setAttribute('data-layout', layout);
+      const limit = layout === 'phone' ? 2 : layout === 'tablet' ? 4 : MAX_LOCAL_PLAYERS;
+      if (settings.slots.some((slot, index) => index >= limit && slot.active)) {
+        settings = { ...settings, slots: settings.slots.map((slot, index) =>
+          index >= limit && slot.active ? { ...slot, active: false } : slot) };
+        saveSettings(settings, options.storage);
+        sections.forEach((section) => section.read(settings));
+      }
+      playersSection.setLayout(layout);
+      validate();
+      return settings;
     },
     getSettings: () => settings,
     dispose() {

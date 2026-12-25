@@ -3,6 +3,7 @@ import { t } from '../../i18n';
 import { colorHue, hueColor, hueDistance, MIN_HUE_DISTANCE, snapHue, spreadHues } from '../hue';
 import { PLAYER_HUES } from '../palette';
 import type { MenuSection } from '../types';
+import type { Layout } from '../touch/layout';
 import { createWormArt } from './worm';
 
 interface PlayerControls {
@@ -13,6 +14,7 @@ interface PlayerControls {
   swatch: HTMLElement;
   colorNotice: HTMLElement;
   caption: HTMLElement;
+  seat: HTMLElement;
   hex: string;
   displayedHex: string;
   assigned: boolean;
@@ -24,6 +26,7 @@ export interface PlayersSection extends MenuSection {
   readonly keySlots: readonly HTMLElement[];
   readonly keyNote: HTMLElement;
   setAssignedColors(assignments: readonly (AssignedColor | undefined)[] | null): void;
+  setLayout(layout: Layout): void;
 }
 
 export interface AssignedColor {
@@ -40,6 +43,17 @@ export function createPlayersSection(): PlayersSection {
   let reset: HTMLButtonElement;
   let legend: HTMLElement;
   let assignedColors: readonly (AssignedColor | undefined)[] | null = null;
+  let layout: Layout = 'desktop';
+
+  function updateSeats(): void {
+    const active = controls.filter((control) => control.active.checked && !control.card.hidden);
+    const labels = active.length === 2 ? [t('seatLeftEnd'), t('seatRightEnd')]
+      : active.length >= 3 ? [t('seatBottomLeft'), t('seatTopLeft'), t('seatTopRight'), t('seatBottomRight')] : [];
+    controls.forEach((control) => {
+      control.seat.textContent = layout === 'desktop' ? '' : labels[active.indexOf(control)] ?? '';
+      control.seat.hidden = !control.seat.textContent;
+    });
+  }
 
   function updateReset(): void {
     if (reset) reset.disabled = readOnly || !controls.some(({ active }) => active.checked);
@@ -101,6 +115,9 @@ export function createPlayersSection(): PlayersSection {
         const caption = doc.createElement('span');
         caption.className = 'menu-player__caption';
         caption.textContent = `Player ${index + 1}`;
+        const seat = doc.createElement('span');
+        seat.className = 'menu-player__seat';
+        seat.hidden = true;
         activeLabel.append(active, createWormArt(doc), caption);
         const fields = doc.createElement('div');
         fields.className = 'menu-player__fields';
@@ -128,10 +145,10 @@ export function createPlayersSection(): PlayersSection {
         const keys = doc.createElement('div');
         keys.className = 'menu-player__keys';
         keySlots.push(keys);
-        card.append(activeLabel, fields, keys);
+        card.append(activeLabel, seat, fields, keys);
         grid.append(card);
         const control: PlayerControls = {
-          card, active, name, color, swatch, colorNotice, caption, hex: '', displayedHex: '', assigned: false, lastRaw: 0,
+          card, active, name, color, swatch, colorNotice, caption, seat, hex: '', displayedHex: '', assigned: false, lastRaw: 0,
         };
         controls.push(control);
         color.addEventListener('input', () => {
@@ -154,6 +171,7 @@ export function createPlayersSection(): PlayersSection {
           if (!readOnly && active.checked && !control.assigned) snap(index);
           resetDirection(control);
           updateReset();
+          updateSeats();
         });
       }
       reset = doc.createElement('button');
@@ -189,6 +207,7 @@ export function createPlayersSection(): PlayersSection {
       });
       updateReset();
       this.setAssignedColors(assignedColors);
+      updateSeats();
     },
     relabel() {
       legend.textContent = t('players');
@@ -203,6 +222,7 @@ export function createPlayersSection(): PlayersSection {
         control.caption.setAttribute('data-rejected-text', t('rejectedSuffix'));
       });
       this.setAssignedColors(assignedColors);
+      updateSeats();
     },
     write(settings) {
       if (readOnly) return settings;
@@ -238,6 +258,12 @@ export function createPlayersSection(): PlayersSection {
         displayColor(control, hex);
         resetDirection(control);
       });
+    },
+    setLayout(value) {
+      layout = value;
+      const limit = value === 'phone' ? 2 : value === 'tablet' ? 4 : MAX_LOCAL_PLAYERS;
+      controls.forEach((control, index) => { control.card.hidden = index >= limit; });
+      updateSeats();
     },
   };
 }

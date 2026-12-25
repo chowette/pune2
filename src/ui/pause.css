@@ -14,6 +14,20 @@
   display: none;
 }
 
+.pause__dialog {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .8rem;
+  /* Leave room for the dialog's height as well when a corner seat turns it. */
+  max-width: 70vmin;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.pause__dialog button { min-height: 44px; }
+
 .pause h2 {
   text-shadow: var(--menu-glow);
 }

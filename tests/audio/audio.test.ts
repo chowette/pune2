@@ -313,6 +313,22 @@ describe('game audio', () => {
     }
   });
 
+  it('keeps resuming on later gestures until the browser lets the context run', async () => {
+    const { context } = fakeContext();
+    context.state = 'suspended';
+    const target = new EventTarget();
+    const audio = createGameAudio({
+      createContext: () => context, loadSound: async () => ({}) as AudioBuffer, gestureTarget: target,
+    });
+    target.dispatchEvent(new Event('pointerdown'));
+    target.dispatchEvent(new Event('pointerup'));
+    expect(context.resume).toHaveBeenCalledTimes(2);
+    context.state = 'running';
+    target.dispatchEvent(new Event('touchend'));
+    expect(context.resume).toHaveBeenCalledTimes(2);
+    audio.dispose();
+  });
+
   it('removes gesture listeners on dispose', () => {
     const target = new EventTarget();
     const createContext = vi.fn();

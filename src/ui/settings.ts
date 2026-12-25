@@ -64,6 +64,7 @@ export function defaultSettings(): Settings {
     glow: 'high',
     performance: 'high',
     look: 'neon',
+    layout: 'auto',
     sound: true,
   };
 }
@@ -144,6 +145,8 @@ export function loadSettings(storage: Pick<Storage, 'getItem'> = localStorage): 
       performance: saved.performance === 'low' || saved.performance === 'medium' || saved.performance === 'high'
         ? saved.performance : defaults.performance,
       look: saved.look === 'oldschool' || saved.look === 'neon' ? saved.look : 'neon',
+      layout: saved.layout === 'desktop' || saved.layout === 'phone' || saved.layout === 'tablet'
+        ? saved.layout : 'auto',
       sound: typeof saved.sound === 'boolean' ? saved.sound : defaults.sound,
       ...(saved.language === 'en' || saved.language === 'fr' ? { language: saved.language } : {}),
     };

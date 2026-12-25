@@ -1,5 +1,11 @@
 # Changelog - Pune 2
 
+## 0.9.0 - 2026-12-26
+
+- Added direct phone and tablet touch play, with installable home-screen icons,
+  seat-facing controls and scores, and long-press pause.
+- With 7 or 8 players, the side panel shows larger scores when the window is tall enough.
+
 ## 0.8.0 - 2026-12-25
 
 - Added English and French language selection, browser-language detection and a translated phone controller.

@@ -163,3 +163,21 @@
   flex-wrap: wrap;
   gap: 1px .5rem;
 }
+
+/* A tall window has room for eight large scores, each on its own row. */
+@media (min-height: 48rem) {
+  .hud[data-compact="true"] {
+    --hud-score-size: clamp(28px, 4vh, 48px);
+    --hud-stat-size: clamp(13px, 1.6vh, 18px);
+    --hud-label-size: clamp(13px, 1.4vh, 16px);
+  }
+
+  .hud[data-compact="true"] .hud-player,
+  .hud[data-compact="true"][data-chips="true"] .hud-player {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .hud[data-compact="true"] .hud-player__score {
+    grid-column: 1 / -1;
+  }
+}

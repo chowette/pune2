@@ -1,48 +1,81 @@
 # Pune 2
 
-A multiplayer worm game for the browser. Each worm steers left or right with
-two keys, leaves a trail with occasional gaps, and dies on walls, obstacles or
-trails. The last worm alive wins the round, and the first to reach the target
-score wins the match.
+<img src="assets/icons/worm.svg" alt="Pune 2 worm" width="112" align="left" hspace="12">
+
+A multiplayer worm game for the browser. Each worm steers left or right, leaves
+a trail with occasional gaps, and dies on walls, obstacles or trails. The last
+worm alive wins the round, and the first to reach the target score wins the
+match. *Two keys. Still somehow your fault.*
+
+**▶ [Play now at chowette.github.io/pune2](https://chowette.github.io/pune2/)**
+on a computer, phone or tablet. Nothing to install.
+
+<br clear="left">
 
 ## Features
 
-- **Local play** for 2 to 6 players on one keyboard, with gamepads and phones as
-  alternative controllers.
-- **Online play** for up to 8 players, mixing local and remote players on each
-  machine. There is no game server: browsers connect directly to each other, and
-  a room is shared as a link or a QR code. Extra people can join as observers.
-- **Phones as controllers**: scan a QR code, then touch the left or right half
-  of the screen to steer.
+**Ways to play**
+
+- **One keyboard**: 2 to 6 players, with gamepads as an alternative.
+- **Touch**: share a phone between two players or a tablet between four, or play
+  solo on your phone in an online room.
+- **Phones as controllers**: for a game on a computer, each player can scan a QR
+  code and steer from their own phone.
+- **Online**: up to 8 players, mixing local and remote players on each device.
+  There is no game server: browsers connect directly to each other, and a room
+  is shared as a link or a QR code. Extra people can watch.
+
+**In the game**
+
 - **Arenas**: a walled rectangle or a wrap-around surface, with optional random
   obstacles.
 - **Bonuses** (optional): good pickups help the collector, bad ones hit the other
   worms, and Clear board removes every trail. Each kind can be switched on or off
   and tuned.
 - **Two looks**: neon (glow, bloom, light trails) and a flat oldschool style.
-- **Languages**: English and French, guessed from the browser or chosen live in the menu.
-- **Statistics screen** after each match: score and survival charts, player
-  totals, an arena picture per round, and a downloadable replay file.
+- **Languages**: English and French, guessed from the browser or chosen in the
+  menu.
+- **Statistics** after each match: score and survival charts, player totals, a
+  picture of the arena for every round, and a downloadable replay file.
+
+See the [changelog](CHANGELOG.md) for what's new.
 
 ## Controls
 
-Default keys for local players, in slot order (left / right). All of them can be
-rebound in the menu.
+### Keyboard, gamepad or phone
 
-| Player | Left | Right |
-|---|---|---|
-| 1 | A | D |
-| 2 | Left arrow | Right arrow |
-| 3 | F | H |
-| 4 | J | L |
-| 5 | Z | X |
-| 6 | N | M |
+Each player needs just two controls, turn left and turn right. Choose them on the
+player's card in the menu:
+
+- **Keyboard**: any two keys.
+- **Gamepad**: any two buttons or stick directions.
+- **Phone**: choose *Use phone*, scan the QR code, then touch the left or right
+  half of the phone's screen.
 
 Escape pauses the match.
 
-## Run it
+### Touch screen
 
-You need Node.js 20.19 or later (22.13 or later also works).
+Steer with the two buttons at your seat, and hold both to go straight. Lay a
+shared phone flat, with one player at each end; on a tablet, sit at the corners.
+Long-press a score to pause (when watching, to leave). If the automatic layout
+doesn't suit your device, change it under *Options > Display > Layout*.
+
+## Install on a phone or tablet
+
+The game runs in the browser, and you can also add it to your home screen to play
+full screen:
+
+- **iPhone and iPad**: open the site in Safari, then *Share > Add to Home Screen*.
+- **Android**: open the site in Chrome, then *⋮ > Add to Home screen* (or
+  *Install app*).
+
+On iOS, an invite link may open in Safari rather than in the installed app. Join
+with the room code instead.
+
+## Run it locally
+
+You need Node.js 20.19+, 22.13+ or 24+.
 
 ```sh
 npm ci
@@ -78,14 +111,14 @@ mobile networks.
 src/
   sim/       deterministic simulation (no rendering, DOM or network code)
   render/    Three.js scene, trails and effects
-  input/     keyboard, gamepad and phone adapters
+  input/     keyboard, gamepad, touch and phone adapters
   audio/     sound playback
   net/       lobby, peers and state sync
   ui/        menu, key binding, options and HUD
   main.ts    entry point
 controller/  phone controller page
 dev/         sandbox pages and fixtures
-assets/      sounds and fonts
+assets/      sounds, fonts and install icons
 tests/       simulation, rendering, UI and network tests
 ```
 

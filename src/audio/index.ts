@@ -38,7 +38,8 @@ export function createGameAudio(options: AudioOptions = {}): GameAudio {
   const buffers: Record<Sound, AudioBuffer[]> = {
     death: [], gap: [], red: [], yellow: [], green: [], cyan: [], blue: [], purple: [],
   };
-  const gestures = ['pointerdown', 'keydown', 'touchstart'] as const;
+  // A touch counts as a user activation only when it ends, so both ends of a press are needed.
+  const gestures = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'keydown'] as const;
   let context: AudioContext | undefined;
   let initialization: Promise<void> | undefined;
   let disposed = false;
@@ -51,7 +52,6 @@ export function createGameAudio(options: AudioOptions = {}): GameAudio {
 
   async function unlock(): Promise<void> {
     if (disposed) return;
-    removeGestureListeners();
     if (initialization) return initialization;
     try {
       context = (options.createContext ?? (() => new AudioContext()))();
@@ -76,6 +76,8 @@ export function createGameAudio(options: AudioOptions = {}): GameAudio {
   }
 
   function onGesture(): void {
+    // The browser may refuse the first resume, or interrupt the context later: retry each time.
+    if (context && context.state !== 'running') void context.resume().catch(() => undefined);
     void unlock();
   }
 

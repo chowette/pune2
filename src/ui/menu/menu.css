@@ -167,6 +167,42 @@
   font-weight: bold;
 }
 
+.menu-player__seat { display: block; font-size: .8rem; text-align: center; }
+.menu-player__seat[hidden] { display: none; }
+
+.menu[data-layout="phone"] .menu-players { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.menu[data-layout="tablet"] .menu-players { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.menu[data-layout="phone"] .menu-player__keys,
+.menu[data-layout="tablet"] .menu-player__keys,
+.menu[data-layout="phone"] .menu-players__note,
+.menu[data-layout="tablet"] .menu-players__note { display: none; }
+.menu[data-layout="phone"] button, .menu[data-layout="phone"] select,
+.menu[data-layout="tablet"] button, .menu[data-layout="tablet"] select,
+.menu[data-layout="phone"] .menu-player__toggle,
+.menu[data-layout="tablet"] .menu-player__toggle { min-height: 44px; }
+.menu[data-layout="phone"] input:not([type="checkbox"]),
+.menu[data-layout="tablet"] input:not([type="checkbox"]) { min-height: 44px; box-sizing: border-box; }
+.menu:is([data-layout="phone"], [data-layout="tablet"]) summary {
+  min-height: 44px;
+  align-content: center;
+}
+.menu:is([data-layout="phone"], [data-layout="tablet"]) .menu-player .worm-art { max-width: 8rem; }
+/* iOS zooms into a focused field whose text is smaller than 16px. */
+.menu:is([data-layout="phone"], [data-layout="tablet"]) :is(input, select, textarea) { font-size: max(1rem, 16px); }
+/* No pinch or double-tap zoom on any screen of a touch layout; pages still scroll. */
+:root:is([data-layout="phone"], [data-layout="tablet"]) { touch-action: pan-x pan-y; }
+
+@media (orientation: landscape) and (max-height: 30rem) {
+  .menu[data-layout="phone"] .menu-player__toggle {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  .menu[data-layout="phone"] .menu-player .worm-art { max-width: 3.5rem; }
+}
+
+.menu-player[hidden] { display: none; }
+
 .menu-player__fields {
   display: none;
 }

@@ -39,6 +39,8 @@
 .stats-screen button { margin-top: 1rem; padding: .6rem 1.4rem; font: inherit; cursor: pointer; }
 .stats-screen .stats-screen__download { margin-left: 1rem; }
 .stats-screen button:focus-visible { outline: 3px solid #ffde69; outline-offset: 3px; }
+:root[data-layout="phone"] .stats-screen button,
+:root[data-layout="tablet"] .stats-screen button { min-height: 44px; }
 
 @media (prefers-reduced-motion: reduce) {
   .stats-chart * { animation: none; transition: none; }

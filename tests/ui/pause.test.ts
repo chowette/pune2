@@ -9,6 +9,7 @@ class ElementStub extends EventTarget {
   textContent = '';
   type = '';
   hidden = false;
+  style = { transform: '' };
   parent?: ElementStub;
   constructor(readonly ownerDocument: DocumentStub) { super(); }
   append(...children: ElementStub[]): void {
@@ -32,6 +33,21 @@ class DocumentStub {
 }
 
 afterEach(() => setLanguage('en'));
+
+it('rotates only the inner touch dialog and leaves the backdrop unrotated', () => {
+  const document = new DocumentStub();
+  const container = document.createElement();
+  const pause = createPause(container as unknown as HTMLElement, { onResume: vi.fn(), onQuit: vi.fn() },
+    false, { rotation: () => 90 });
+  const backdrop = container.children[0];
+  const inner = backdrop.children[0];
+  pause.show();
+  expect(backdrop.style.transform).toBe('');
+  expect(inner.className).toBe('pause__dialog');
+  expect(inner.style.transform).toBe('rotate(90deg)');
+  expect(inner.children.map((element) => element.textContent)).toEqual(['Paused', 'Resume', 'Quit to menu']);
+  pause.dispose();
+});
 
 it('shows pause controls and countdown in French', () => {
   setLanguage('fr');
@@ -121,4 +137,29 @@ it('shows only Quit to menu for observers, including shared pause and countdown'
   quit.dispatchEvent(new Event('click'));
   expect(onQuit).toHaveBeenCalledOnce();
   pause.dispose();
+});
+
+it('lets touch observers dismiss their menu with the translated Back action', () => {
+  setLanguage('fr');
+  const document = new DocumentStub();
+  const container = document.createElement();
+  const onDismiss = vi.fn(() => pause.hide());
+  const pause = createPause(container as unknown as HTMLElement, {
+    onResume: vi.fn(), onQuit: vi.fn(), onDismiss,
+  }, true, { rotation: () => 0 });
+  const [overlay] = container.children;
+  const [, , back] = overlay.children[0].children;
+  pause.show();
+  expect(back.textContent).toBe('Retour');
+  expect(back.hidden).toBe(false);
+  back.dispatchEvent(new Event('click'));
+  expect(onDismiss).toHaveBeenCalledOnce();
+  expect(overlay.hidden).toBe(true);
+  pause.show(['Host']);
+  expect(back.hidden).toBe(true);
+  pause.show();
+  expect(back.hidden).toBe(false);
+  pause.dispose();
+  back.dispatchEvent(new Event('click'));
+  expect(onDismiss).toHaveBeenCalledOnce();
 });

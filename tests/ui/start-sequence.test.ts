@@ -157,6 +157,30 @@ class ElementStub {
 }
 
 describe('start sequence overlay', () => {
+  it('skips end messages and counter-rotates countdown and name offset in portrait solo', () => {
+    const container = new ElementStub();
+    const overlay = createStartSequence(container as unknown as HTMLElement, {
+      skipEndMessages: true, rotation: () => 90,
+    });
+    const root = container.children[0];
+    const state = paused(2);
+    Object.assign(root, { clientWidth: state.config.arenaWidth * 1.08, clientHeight: state.config.arenaHeight * 1.08 });
+    state.worms[0].position = { x: 580, y: 370, z: 0 };
+    overlay.update(state, 0.5, 0);
+    expect(root.children[0].style.transform).toMatch(/^rotate\(-90deg\) scale\(/);
+    const tag = root.children[1].children[0];
+    expect(tag.style.transform).toContain('rotate(-90deg)');
+    expect(parseFloat(tag.style.left)).toBeCloseTo(state.config.arenaWidth * .54 + 70);
+    expect(parseFloat(tag.style.top)).toBeCloseTo(state.config.arenaHeight * .54 - 50);
+    state.phase = 'round-end';
+    overlay.update(state, 0, 0);
+    expect(root.children[0].hidden).toBe(true);
+    state.phase = 'match-end';
+    overlay.update(state, 0, 0);
+    expect(root.children[0].hidden).toBe(true);
+    overlay.dispose();
+  });
+
   it('names each worm during the countdown and lets the names fade once play starts', () => {
     const container = new ElementStub();
     const overlay = createStartSequence(container as unknown as HTMLElement);

@@ -159,6 +159,43 @@ function key(shell: ReturnType<typeof createMenuShell>, code: string, extra: Par
 
 afterEach(() => setLanguage('en'));
 
+describe('touch menu layout', () => {
+  it('clamps by index and persists even when an earlier card is inactive', () => {
+    const root = setupRoot();
+    const store = storage();
+    const settings = defaultSettings();
+    settings.slots[1] = { ...settings.slots[1], active: false };
+    settings.slots[2] = { ...settings.slots[2], active: true };
+    saveSettings(settings, store);
+    const shell = createMenuShell(asRoot(root), { storage: store, onStart: vi.fn() });
+    shell.setLayout('phone');
+    expect(shell.getSettings().slots.map((slot) => slot.active)).toEqual([true, false, false, false, false, false]);
+    expect(loadSettings(store).slots[2].active).toBe(false);
+    expect(playerCard(root, 3).hidden).toBe(true);
+    expect(playerCard(root, 2).hidden).toBe(false);
+    shell.setLayout('desktop');
+    expect(playerCard(root, 3).hidden).toBe(false);
+    shell.dispose();
+  });
+
+  it('relabels active seats and the Display option in French', () => {
+    const root = setupRoot();
+    const shell = createMenuShell(asRoot(root), { storage: storage(), onStart: vi.fn() });
+    shell.setLayout('tablet');
+    expect(playerCard(root, 1).find((element) => element.className === 'menu-player__seat')?.textContent)
+      .toBe('Left end');
+    labeled(root, 'Activate player 3').click();
+    expect(playerCard(root, 1).find((element) => element.className === 'menu-player__seat')?.textContent)
+      .toBe('Bottom left');
+    setLanguage('fr');
+    expect(labeled(root, 'Disposition').children.map((element) => element.textContent))
+      .toEqual(['Automatique', 'Ordinateur', 'Téléphone', 'Tablette']);
+    expect(labeled(root, 'Activer le joueur 1').parent?.parent?.find((element) => element.className === 'menu-player__seat')
+      ?.textContent).toBe('En bas à gauche');
+    shell.dispose();
+  });
+});
+
 describe('language picker', () => {
   it('toggles with flag focus and confines navigation, closing with Escape, B and back', () => {
     const root = setupRoot();

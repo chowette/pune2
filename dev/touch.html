@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Pune 2 touch fixtures</title>
+    <style>
+      body { margin: 0; background: #101927; color: white; font: 16px system-ui, sans-serif; }
+      header { display: flex; flex-wrap: wrap; gap: 1rem; padding: 1rem; }
+      .touch-preview { position: relative; margin: 1rem; overflow: hidden; }
+      .touch-preview .touch-screen { position: absolute; }
+      canvas { display: block; width: 100%; height: 100%; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <label>Viewport <select id="size">
+        <option value="844x390">844 × 390</option>
+        <option value="390x844">390 × 844</option>
+        <option value="1180x820">1180 × 820</option>
+      </select></label>
+      <label>Seats <select id="seats">
+        <option>0</option><option>1</option><option selected>2</option><option>3</option><option>4</option>
+      </select></label>
+      <label>Phase <select id="phase">
+        <option value="running">Playing</option><option value="round-end">Round end</option>
+        <option value="match-end">Match end</option>
+      </select></label>
+      <span id="status"></span>
+    </header>
+    <div class="touch-preview"><div id="stage"><canvas id="arena"></canvas></div></div>
+    <script type="module" src="./touch.ts"></script>
+  </body>
+</html>

@@ -7,7 +7,7 @@ const NAME_OFFSET = 30;
 const FADE_TICKS = TICK_RATE;
 
 /** Player names above their worms while a round starts, on a layer covering the canvas. */
-export function createNameTags(overlay: HTMLElement) {
+export function createNameTags(overlay: HTMLElement, rotation: () => number = () => 0) {
   const layer = overlay.ownerDocument.createElement('div');
   layer.className = 'name-tags';
   layer.hidden = true;
@@ -26,6 +26,7 @@ export function createNameTags(overlay: HTMLElement) {
       const { arenaWidth, arenaHeight } = state.config;
       const { clientWidth: width, clientHeight: height } = overlay;
       const scale = height / arenaViewHeight(arenaWidth, arenaHeight, width / height);
+      const rotated = rotation() === 90;
       for (const worm of state.worms) {
         let tag = tags.get(worm.slot);
         if (!tag) {
@@ -37,8 +38,9 @@ export function createNameTags(overlay: HTMLElement) {
           layer.append(tag);
         }
         // Screen y grows downwards, arena y upwards.
-        tag.style.left = `${width / 2 + (worm.position.x - arenaWidth / 2) * scale}px`;
-        tag.style.top = `${height / 2 - (worm.position.y + NAME_OFFSET - arenaHeight / 2) * scale}px`;
+        tag.style.left = `${width / 2 + (worm.position.x - arenaWidth / 2 - (rotated ? NAME_OFFSET : 0)) * scale}px`;
+        tag.style.top = `${height / 2 - (worm.position.y + (rotated ? 0 : NAME_OFFSET) - arenaHeight / 2) * scale}px`;
+        tag.style.transform = rotated ? 'translate(-50%, -50%) rotate(-90deg)' : '';
       }
     },
   };

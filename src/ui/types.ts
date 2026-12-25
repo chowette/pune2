@@ -2,6 +2,7 @@ import type { ReadonlySimState, Vec3 } from '../sim/types';
 import type { BonusOptions, MatchConfig, PlayerSlot } from '../sim/types';
 import type { RenderGlow, RenderLook, RenderPerformance } from '../render/types';
 import type { Language } from '../i18n';
+import type { LayoutSetting } from './touch/layout';
 
 type MatchOptions = Pick<MatchConfig,
   'startMode' | 'aimDurationTicks' | 'speedPercent' | 'gapSizePercent' | 'gapFrequencyPercent'
@@ -16,6 +17,7 @@ export interface Settings {
   glow: RenderGlow;
   performance: RenderPerformance;
   look: RenderLook;
+  layout: LayoutSetting;
   sound: boolean;
   language?: Language;
 }

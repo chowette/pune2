@@ -69,7 +69,9 @@ export function startSequenceFrame<Point>(
 }
 
 /** Mount on the positioned canvas stage, not on the HUD sidebar. */
-export function createStartSequence<Point = Vec3>(container: HTMLElement): StartSequence<Point> {
+export function createStartSequence<Point = Vec3>(
+  container: HTMLElement, options: { skipEndMessages?: boolean; rotation?: () => number } = {},
+): StartSequence<Point> {
   const overlay = container.ownerDocument.createElement('div');
   overlay.className = 'start-sequence';
   overlay.setAttribute('aria-hidden', 'true');
@@ -78,21 +80,23 @@ export function createStartSequence<Point = Vec3>(container: HTMLElement): Start
   content.hidden = true;
   overlay.append(content);
   container.append(overlay);
-  const names = createNameTags(overlay);
+  const names = createNameTags(overlay, options.rotation);
   let disposed = false;
 
   return {
     update(state, alpha, introElapsedMs) {
       if (disposed) return;
       names.update(state as ReadonlySimState);
-      const frame = startSequenceFrame(state, alpha, introElapsedMs);
+      const frame = options.skipEndMessages && (state.phase === 'round-end' || state.phase === 'match-end')
+        ? undefined : startSequenceFrame(state, alpha, introElapsedMs);
       content.hidden = !frame;
       if (!frame) return;
       content.textContent = frame.text;
       content.className = frame.kind === 'digits'
         ? 'start-sequence__content start-sequence__content--digits'
         : 'start-sequence__content';
-      content.style.transform = `scale(${frame.scale})`;
+      const rotation = options.rotation?.() ?? 0;
+      content.style.transform = `${rotation ? `rotate(${-rotation}deg) ` : ''}scale(${frame.scale})`;
       content.style.opacity = String(frame.opacity);
     },
     dispose() {

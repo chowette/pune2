@@ -82,7 +82,7 @@ function setup(url = page) {
   const button = (text: string) => find(root, (element) => element.tag === 'button'
     && (element.attributes.get('aria-label') ?? element.textContent) === text);
   const input = find(root, (element) => element.attributes.get('aria-label') === 'Room code');
-  const name = find(root, (element) => element.tag === 'label' && element.children[0]?.textContent === 'This computer:')
+  const name = find(root, (element) => element.tag === 'label' && element.children[0]?.textContent === 'This device:')
     .children[1];
   return { actions, section, root, button, input, name };
 }
@@ -113,7 +113,7 @@ describe('online room section', () => {
       .toBe('La partie a déjà commencé.');
     app.section.setView(lobby(), 'host');
     const roster = find(app.root, (item) => item.attributes.get('aria-label') === 'Liste du salon');
-    expect(roster.children[0].children[0].textContent).toBe('Ordinateur sans nom (hôte, vous)');
+    expect(roster.children[0].children[0].textContent).toBe('Appareil sans nom (hôte, vous)');
     expect(find(app.root, (item) => item.tag === 'h3').textContent).toBe('Salon ABC 1');
   });
   it.each(['Join room', 'Join room ABC 1'])('offers an enabled focused watch action after %s refusal', async (join) => {
@@ -246,7 +246,7 @@ describe('online room section', () => {
     app.section.setView({ ...lobby(), observers: [{ peerId: 'watcher' }] }, 'host');
     const roster = find(app.root, (item) => item.attributes.get('aria-label') === 'Room roster');
     expect(roster.children.map((item) => item.children[0].textContent)).toEqual([
-      'Unnamed computer (host, you)', 'Unnamed computer', 'Unnamed computer (watching)',
+      'Unnamed device (host, you)', 'Unnamed device', 'Unnamed device (watching)',
     ]);
   });
 

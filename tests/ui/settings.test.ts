@@ -23,6 +23,18 @@ function memoryStorage(): Storage {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('settings', () => {
+  it('defaults invalid layouts to auto and preserves valid choices', () => {
+    const storage = memoryStorage();
+    for (const layout of [undefined, null, 'invalid', 1]) {
+      storage.setItem(SETTINGS_KEY, JSON.stringify({ layout }));
+      expect(loadSettings(storage).layout).toBe('auto');
+    }
+    for (const layout of ['auto', 'desktop', 'phone', 'tablet'] as const) {
+      saveSettings({ ...defaultSettings(), layout }, storage);
+      expect(loadSettings(storage).layout).toBe(layout);
+    }
+  });
+
   it('only persists a valid explicit language', () => {
     const storage = memoryStorage();
     for (const language of [null, 'de', '', 1, false]) {

@@ -25,6 +25,7 @@ export function createOptionsSection(): OptionsSection {
   let look: HTMLSelectElement;
   let glow: HTMLSelectElement;
   let performance: HTMLSelectElement;
+  let layout: HTMLSelectElement;
   let readOnly = false;
   const labels: (() => void)[] = [];
 
@@ -218,7 +219,20 @@ export function createOptionsSection(): OptionsSection {
         performance.append(option);
       }
       performanceLabel.append(performance);
-      display.append(lookLabel, glowLabel, performanceLabel);
+      const layoutLabel = doc.createElement('label');
+      caption(layoutLabel, () => t('layout'));
+      layout = doc.createElement('select');
+      aria(layout, () => t('layout'));
+      for (const [value, key] of [
+        ['auto', 'layoutAuto'], ['desktop', 'layoutComputer'], ['phone', 'phone'], ['tablet', 'layoutTablet'],
+      ] as const) {
+        const option = doc.createElement('option');
+        option.value = value;
+        text(option, () => t(key));
+        layout.append(option);
+      }
+      layoutLabel.append(layout);
+      display.append(lookLabel, glowLabel, performanceLabel, layoutLabel);
       gameplay.append(gameplaySummary, match);
       displayPanel.append(displaySummary, display);
       root.append(gameplay, displayPanel);
@@ -235,6 +249,7 @@ export function createOptionsSection(): OptionsSection {
       glow.value = settings.glow;
       glow.disabled = settings.look === 'oldschool';
       performance.value = settings.performance;
+      layout.value = settings.layout;
     },
     write(settings) {
       const gameplay = { ...settings.options };
@@ -251,6 +266,7 @@ export function createOptionsSection(): OptionsSection {
         look: look.value as typeof settings.look,
         glow: glow.value as typeof settings.glow,
         performance: performance.value as typeof settings.performance,
+        layout: layout.value as typeof settings.layout,
       };
     },
     setReadOnly(value) {

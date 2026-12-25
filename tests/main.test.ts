@@ -32,9 +32,12 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('../src/render', () => ({ createRenderer: async () => mocks.renderer }));
 vi.mock('../src/audio', () => ({ createGameAudio: () => mocks.audio }));
-vi.mock('../src/ui/hud', () => ({ createHud: mocks.createHud }));
+vi.mock('../src/ui/hud', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../src/ui/hud')>(), createHud: mocks.createHud,
+}));
 vi.mock('../src/ui/cursor', () => ({ createCursor: mocks.createCursor }));
-vi.mock('../src/ui/start-sequence', () => ({
+vi.mock('../src/ui/start-sequence', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../src/ui/start-sequence')>(),
   createStartSequence: mocks.createSequence,
   introDurationMs: mocks.introDurationMs,
 }));
@@ -45,7 +48,8 @@ class ElementStub extends EventTarget {
   children: ElementStub[] = [];
   parent?: ElementStub;
   attributes = new Map<string, string>();
-  style = { cssText: '', setProperty: vi.fn() };
+  style = { cssText: '', left: '', top: '', width: '', height: '', transform: '', color: '', display: '',
+    setProperty: vi.fn() };
   textContent = '';
   className = '';
   type = '';
@@ -58,6 +62,8 @@ class ElementStub extends EventTarget {
   min = '';
   max = '';
   step = '';
+  clientWidth = 844;
+  clientHeight = 390;
   rect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
   scrolled = false;
   classList = { add: (...names: string[]) => { this.className += ` ${names.join(' ')}`; } };
@@ -65,14 +71,27 @@ class ElementStub extends EventTarget {
   constructor(readonly tag: string, readonly ownerDocument: DocumentStub) { super(); }
   get tagName(): string { return this.tag.toUpperCase(); }
   get parentElement(): ElementStub | undefined { return this.parent; }
+  get nextSibling(): ElementStub | null {
+    if (!this.parent) return null;
+    return this.parent.children[this.parent.children.indexOf(this) + 1] ?? null;
+  }
+  setPointerCapture(): void {}
   getBoundingClientRect(): typeof this.rect { return this.rect; }
   scrollIntoView(): void { this.scrolled = true; }
   append(...children: (ElementStub | string)[]): void {
     for (const child of children) {
       if (typeof child === 'string') continue;
+      child.remove();
       child.parent = this;
       this.children.push(child);
     }
+  }
+  insertBefore(child: ElementStub, before: ElementStub | null): void {
+    child.remove();
+    child.parent = this;
+    const index = before ? this.children.indexOf(before) : -1;
+    if (index < 0) this.children.push(child);
+    else this.children.splice(index, 0, child);
   }
   replaceChildren(...children: ElementStub[]): void {
     this.children = [];
@@ -121,11 +140,13 @@ class ElementStub extends EventTarget {
   }
 }
 
-class DocumentStub {
+class DocumentStub extends EventTarget {
   readonly body = this.createElement('body');
   readonly documentElement = this.createElement('html');
   readonly app = this.createElement('div');
   activeElement?: ElementStub;
+  hidden = false;
+  defaultView?: EventTarget;
   createElement(tag: string): ElementStub { return new ElementStub(tag, this); }
   createElementNS(_namespace: string, tag: string): ElementStub { return this.createElement(tag); }
   querySelector(): ElementStub { return this.app; }
@@ -160,7 +181,7 @@ function storage(): Pick<Storage, 'getItem' | 'setItem'> {
 }
 
 function computerNameInput(root: ElementStub): ElementStub {
-  const label = root.find((item) => item.tag === 'label' && item.children[0]?.textContent === 'This computer:');
+  const label = root.find((item) => item.tag === 'label' && item.children[0]?.textContent === 'This device:');
   if (!label) throw new Error('Missing computer name field');
   return label.children[1];
 }
@@ -177,7 +198,13 @@ function rosterSlots(roster: ElementStub): ElementStub[] {
 
 async function boot(store = storage(), href = 'http://localhost/', languages?: string[]) {
   const document = new DocumentStub();
-  const window = Object.assign(new EventTarget(), { location: { href } });
+  const window = Object.assign(new EventTarget(), {
+    location: { href, search: new URL(href).search },
+    screen: { width: 844, height: 390, orientation: Object.assign(new EventTarget(), { angle: 0 }) },
+    innerWidth: 844, innerHeight: 390,
+    getComputedStyle: () => ({ paddingTop: '0', paddingRight: '0', paddingBottom: '0', paddingLeft: '0' }),
+  });
+  document.defaultView = window;
   const pads: ({ index: number; connected: boolean; buttons: { pressed: boolean }[]; axes: number[] } | null)[] = [];
   const frames = new Map<number, FrameRequestCallback>();
   let nextFrame = 0;
@@ -234,6 +261,210 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+function touchPointer(element: ElementStub, type: string, id: number, x: number, y: number): void {
+  element.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { pointerId: id, clientX: x, clientY: y }));
+}
+
+it('rotates touch seats and a visible pause on orientation events without a resize', async () => {
+  const app = await boot(storage(), 'http://localhost/?layout=phone');
+  vi.useFakeTimers();
+  const orientation = app.window.screen.orientation;
+  orientation.angle = 90;
+  app.start();
+  const frame = app.document.app.find((element) => element.className === 'touch-frame')!;
+  const scores = app.document.app.find((element) => element.className === 'touch-scores')!;
+  const backdrop = app.document.app.find((element) => element.className === 'pause')!;
+  const [dialog] = backdrop.children;
+  expect(frame.style.transform).toBe('translate(-50%, -50%) rotate(0deg)');
+
+  orientation.angle = 270;
+  orientation.dispatchEvent(new Event('change'));
+  expect(frame.style.transform).toBe('translate(-50%, -50%) rotate(-180deg)');
+  expect([frame.style.width, frame.style.height]).toEqual(['844px', '390px']);
+  expect(backdrop.hidden).toBe(true);
+  expect(dialog.style.transform).toBe('');
+
+  touchPointer(scores.children[1], 'pointerdown', 1, 48, 195);
+  vi.advanceTimersByTime(600);
+  expect(backdrop.hidden).toBe(false);
+  expect(dialog.style.transform).toBe('rotate(-270deg)');
+  orientation.angle = 90;
+  app.window.dispatchEvent(new Event('orientationchange'));
+  expect(frame.style.transform).toBe('translate(-50%, -50%) rotate(0deg)');
+  expect(dialog.style.transform).toBe('rotate(-90deg)');
+  orientation.angle = 270;
+  orientation.dispatchEvent(new Event('change'));
+  expect(dialog.style.transform).toBe('rotate(-270deg)');
+  expect(backdrop.style.transform).toBe('');
+
+  app.button('Quit to menu').click();
+  orientation.angle = 90;
+  orientation.dispatchEvent(new Event('change'));
+  app.window.dispatchEvent(new Event('orientationchange'));
+  app.window.dispatchEvent(new Event('resize'));
+  expect(frame.style.transform).toBe('translate(-50%, -50%) rotate(-180deg)');
+});
+
+it('routes local touch bits, suppresses the sidebar and phone room, and pauses above the stage', async () => {
+  vi.stubGlobal('isSecureContext', true);
+  const store = storage();
+  const settings = defaultSettings();
+  settings.slots[0] = { ...settings.slots[0], binding: { kind: 'phone' } };
+  saveSettings(settings, store);
+  const app = await boot(store, 'http://localhost/?layout=phone');
+  app.start();
+  const controls = app.document.app.find((item) => item.className === 'touch-controls')!;
+  const input = mocks.startLoop.mock.calls[0][1] as { read(): readonly number[] };
+  touchPointer(controls, 'pointerdown', 1, 48, 99);
+  touchPointer(controls, 'pointerdown', 2, 48, 291);
+  expect(input.read()[0]).toBe(3);
+  expect(mocks.connect).not.toHaveBeenCalled();
+  expect(mocks.createHud).not.toHaveBeenCalled();
+  const host = app.document.app.find((item) => item.className === 'touch-pause-host')!;
+  const stage = app.document.app.find((item) => item.tag === 'canvas')!.parent!;
+  expect(host.parent).not.toBe(stage);
+  expect(host.children[0].className).toBe('pause');
+  vi.useFakeTimers();
+  const score = app.document.app.find((item) => item.className === 'touch-score')!;
+  touchPointer(score, 'pointerdown', 3, 48, 195);
+  vi.advanceTimersByTime(600);
+  expect(host.children[0].hidden).toBe(false);
+  expect(mocks.setPaused).toHaveBeenCalledWith(true);
+  app.window.dispatchEvent(new Event('pagehide'));
+});
+
+it('passes touch bits through host setInput into authoritative online ticks', async () => {
+  const network = createLoopbackNetwork();
+  const transport = network.connect('host');
+  const watcher = network.connect('watcher');
+  const messages = vi.fn();
+  watcher.onMessage(messages);
+  mocks.connect.mockResolvedValue(transport);
+  const app = await boot(storage(), 'http://localhost/?layout=phone');
+  app.button('Create room').click();
+  await vi.waitFor(() => expect(app.button('Leave room').disabled).toBe(false));
+  app.start();
+  const controls = app.document.app.find((item) => item.className === 'touch-controls')!;
+  touchPointer(controls, 'pointerdown', 1, 48, 99);
+  touchPointer(controls, 'pointerdown', 2, 796, 291);
+  const input = mocks.startLoop.mock.calls[0][1] as { read(): readonly number[] };
+  mocks.startLoop.mock.calls[0][6].step(input.read());
+  await vi.waitFor(() => {
+    const ticks = messages.mock.calls.find(([, message]) => message.type === 'ticks');
+    expect(ticks?.[1].ticks[0].inputs.slice(0, 2)).toEqual([1, 1]);
+  });
+  watcher.close();
+  app.window.dispatchEvent(new Event('pagehide'));
+});
+
+it('maps guest seats to nonzero global slots and uses host-adjusted colors', async () => {
+  const network = createLoopbackNetwork();
+  const hostTransport = network.connect('host');
+  const host = createHostLobby(hostTransport, 'invite', buildMatchConfig(defaultSettings()));
+  mocks.connect.mockResolvedValue(network.connect('guest'));
+  mocks.startClientLoop.mockReturnValue({ tick: vi.fn(), restore: vi.fn(), stop: vi.fn(), setPaused: vi.fn() });
+  const app = await boot(storage(), 'http://localhost/?room=invite&layout=phone');
+  app.button('Join room').click();
+  await vi.waitFor(() => expect(app.button('Leave room').disabled).toBe(false));
+  const start = host.start(42);
+  const owned = start.slots.filter(({ peerId }) => peerId === 'guest').sort((a, b) => a.localSlot - b.localSlot);
+  expect(owned.map(({ slot }) => slot)).toEqual([2, 3]);
+  expect(start.config.slots[owned[0].slot].color).not.toBe(defaultSettings().slots[0].color);
+  const session = new HostSession({ epoch: start.epoch, transport: hostTransport, codec: snapshot,
+    state: createMatch(start.config, start.seed), slots: start.slots });
+  await vi.waitFor(() => expect(mocks.startClientLoop).toHaveBeenCalledOnce());
+  const controls = app.document.app.find((item) => item.className === 'touch-controls')!;
+  touchPointer(controls, 'pointerdown', 1, 48, 99);
+  touchPointer(controls, 'pointerdown', 2, 796, 291);
+  (mocks.startClientLoop.mock.calls[0][1] as () => void)();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const tick = session.step();
+  expect(tick.inputs[owned[0].slot]).toBe(1);
+  expect(tick.inputs[owned[1].slot]).toBe(1);
+  mocks.startClientLoop.mock.calls[0][3].update(session.state);
+  const score = app.document.app.find((item) => item.className === 'touch-score')!;
+  expect(score.style.color).toBe(start.config.slots[owned[0].slot].color);
+  session.dispose();
+  host.leave();
+  app.window.dispatchEvent(new Event('pagehide'));
+});
+
+it('lets a touch observer open its menu, dismiss it with Back, and long-press to reopen', async () => {
+  const network = createLoopbackNetwork();
+  const host = createHostLobby(network.connect('host'), 'invite', buildMatchConfig(defaultSettings()));
+  host.start(42);
+  mocks.connect.mockImplementation(async () => network.connect('watcher'));
+  mocks.startClientLoop.mockReturnValue({ tick: vi.fn(), restore: vi.fn(), stop: vi.fn(), setPaused: vi.fn() });
+  const app = await boot(storage(), 'http://localhost/?room=invite&layout=tablet');
+  app.button('Join room').click();
+  await vi.waitFor(() => expect(app.button('Watch instead').hidden).toBe(false));
+  app.button('Watch instead').click();
+  await vi.waitFor(() => expect(mocks.startClientLoop).toHaveBeenCalledOnce());
+  expect(app.document.app.find((item) => item.className === 'touch-button')).toBeUndefined();
+  const score = app.document.app.find((item) => item.className === 'touch-score')!;
+  vi.useFakeTimers();
+  touchPointer(score, 'pointerdown', 1, 10, 10);
+  vi.advanceTimersByTime(600);
+  expect(app.element('Observing').hidden).toBe(false);
+  expect(app.button('Quit to menu')).toBeDefined();
+  touchPointer(score, 'pointerup', 1, 10, 10);
+  const dialog = app.element('Observing').children[0];
+  const back = dialog.children.find((element) => element.textContent === 'Back')!;
+  back.click();
+  expect(app.element('Observing').hidden).toBe(true);
+  touchPointer(score, 'pointerdown', 2, 10, 10);
+  vi.advanceTimersByTime(600);
+  expect(app.element('Observing').hidden).toBe(false);
+  host.leave();
+  app.window.dispatchEvent(new Event('pagehide'));
+});
+
+it('pauses local touch play when hidden and reacquires and releases its wake lock', async () => {
+  const app = await boot(storage(), 'http://localhost/?layout=phone');
+  const lock = Object.assign(new EventTarget(), { released: false, release: vi.fn(async () => {}) });
+  const request = vi.fn(async () => lock);
+  Object.assign(navigator, { wakeLock: { request } });
+  app.start();
+  await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+  app.document.hidden = true;
+  app.document.dispatchEvent(new Event('visibilitychange'));
+  expect(mocks.setPaused).toHaveBeenCalledWith(true);
+  lock.released = true;
+  lock.dispatchEvent(new Event('release'));
+  app.document.hidden = false;
+  app.document.dispatchEvent(new Event('visibilitychange'));
+  await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  app.window.dispatchEvent(new Event('pagehide'));
+  expect(lock.release).toHaveBeenCalledOnce();
+});
+
+it('cancels the local touch resume countdown when the page becomes hidden', async () => {
+  const app = await boot(storage(), 'http://localhost/?layout=phone');
+  vi.useFakeTimers();
+  app.start();
+  app.key('Escape');
+  const overlay = app.element('Paused');
+  const resume = app.button('Resume');
+  resume.click();
+  expect(resume.disabled).toBe(true);
+  vi.advanceTimersByTime(1000);
+  app.document.hidden = true;
+  app.document.dispatchEvent(new Event('visibilitychange'));
+  expect(resume.disabled).toBe(false);
+  vi.advanceTimersByTime(6000);
+  expect(overlay.hidden).toBe(false);
+  expect(overlay.children[0].children[0].textContent).toContain('game paused by');
+  expect(mocks.setPaused).not.toHaveBeenCalledWith(false);
+  app.document.hidden = false;
+  app.document.dispatchEvent(new Event('visibilitychange'));
+  expect(overlay.hidden).toBe(false);
+  resume.click();
+  vi.advanceTimersByTime(5000);
+  expect(overlay.hidden).toBe(true);
+  expect(mocks.setPaused).toHaveBeenLastCalledWith(false);
+  app.window.dispatchEvent(new Event('pagehide'));
 });
 
 it('detects a French browser without saving the guessed language', async () => {
