@@ -1,4 +1,5 @@
 import { TICK_RATE } from '../../sim/constants';
+import { t } from '../../i18n';
 import type { DeathCause } from '../../sim/types';
 import type { StatsScreenProps } from '../../stats/types';
 
@@ -47,9 +48,9 @@ export function buildChartModel(props: StatsScreenProps) {
     return { slot: line.slot, color: player(line.slot)?.color ?? '#fff', path };
   });
   const causeLabel = (cause: DeathCause): string => {
-    if (cause.kind === 'trail') return `trail: ${player(cause.owner)?.name ?? `Player ${cause.owner + 1}`}`;
-    if (cause.kind === 'head') return `head: ${player(cause.other)?.name ?? `Player ${cause.other + 1}`}`;
-    return cause.kind;
+    if (cause.kind === 'trail') return t('trailCause', player(cause.owner)?.name ?? t('defaultPlayer', cause.owner + 1));
+    if (cause.kind === 'head') return t('headCause', player(cause.other)?.name ?? t('defaultPlayer', cause.other + 1));
+    return t(cause.kind === 'wall' ? 'wallCause' : 'obstacleCause');
   };
   return {
     width: WIDTH, scoreHeight: 240, aliveHeight: Math.max(60, players.length * ROW_HEIGHT + 35),

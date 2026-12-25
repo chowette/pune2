@@ -1,20 +1,25 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setLanguage, t } from '../../src/i18n';
+import { en } from '../../src/i18n/en';
+import { fr } from '../../src/i18n/fr';
 import {
-  ARENA_HEIGHT, ARENA_WIDTH, MAX_AIM_DURATION_TICKS, MIN_AIM_DURATION_TICKS, TICK_RATE,
+  ARENA_HEIGHT, ARENA_WIDTH, MAX_AIM_DURATION_TICKS, MAX_WORMS, MIN_AIM_DURATION_TICKS, TICK_RATE,
 } from '../../src/sim/constants';
 import type { CapturedGamepadControl } from '../../src/input/gamepad';
 import { colorHue, hueColor, hueDistance } from '../../src/ui/hue';
 import { createBindingsSection } from '../../src/ui/menu/bindings';
+import { createBonusesSection } from '../../src/ui/menu/bonuses';
 import { createOptionsSection } from '../../src/ui/menu/options';
+import { createOnlineSection } from '../../src/ui/menu/online';
 import { createPlayersSection } from '../../src/ui/menu/players';
 import { buildMatchConfig, createMenuShell } from '../../src/ui/menu/shell';
 import { createWormArt } from '../../src/ui/menu/worm';
 import { PLAYER_COLORS, PLAYER_HUES } from '../../src/ui/palette';
-import { defaultSettings, GAMEPLAY_SLIDERS, loadSettings, saveSettings } from '../../src/ui/settings';
+import { BONUS_OPTIONS, defaultSettings, GAMEPLAY_SLIDERS, loadSettings, saveSettings } from '../../src/ui/settings';
 import type { MenuSection, Settings } from '../../src/ui/types';
 
-interface StubEvent { type?: string; target?: ElementStub; relatedTarget?: ElementStub }
+interface StubEvent { type?: string; target?: ElementStub; relatedTarget?: ElementStub | null }
 
 class ElementStub {
   ownerDocument: DocumentStub;
@@ -43,6 +48,8 @@ class ElementStub {
   constructor(readonly tag: string, doc: DocumentStub) { this.ownerDocument = doc; }
   get tagName(): string { return this.tag.toUpperCase(); }
   get parentElement(): ElementStub | undefined { return this.parent; }
+  set alt(value: string) { this.setAttribute('alt', value); }
+  set title(value: string) { this.setAttribute('title', value); }
   getBoundingClientRect(): typeof this.rect { return this.rect; }
   scrollIntoView(): void { this.scrolled = true; }
   append(...children: (ElementStub | string)[]): void {
@@ -105,6 +112,7 @@ class ElementStub {
 class DocumentStub {
   activeElement?: ElementStub;
   createElement(tag: string): ElementStub { return new ElementStub(tag, this); }
+  createElementNS(_namespace: string, tag: string): ElementStub { return this.createElement(tag); }
 }
 
 function setupRoot(): ElementStub {
@@ -148,6 +156,205 @@ function position(element: ElementStub, left: number, top: number, width = 80, h
 function key(shell: ReturnType<typeof createMenuShell>, code: string, extra: Partial<KeyboardEvent> = {}): boolean {
   return shell.handleKey({ code, repeat: false, ...extra } as KeyboardEvent);
 }
+
+afterEach(() => setLanguage('en'));
+
+describe('language picker', () => {
+  it('toggles with flag focus and confines navigation, closing with Escape, B and back', () => {
+    const root = setupRoot();
+    const shell = createMenuShell(asRoot(root), { storage: storage(), onStart: vi.fn() });
+    const flag = labeled(root, 'Language');
+    const english = button(root, 'English');
+    const french = button(root, 'Français');
+    position(english, 0, 0);
+    position(french, 0, 40);
+    flag.click();
+    expect(english.parent?.hidden).toBe(false);
+    expect(root.ownerDocument.activeElement).toBe(english);
+    shell.navigate('down');
+    expect(root.ownerDocument.activeElement).toBe(french);
+    shell.navigate('a');
+    expect(root.ownerDocument.activeElement).toBe(flag);
+    expect(english.parent?.hidden).toBe(true);
+    flag.click();
+    flag.focus();
+    flag.click();
+    expect(english.parent?.hidden).toBe(true);
+    flag.click();
+    expect(key(shell, 'Escape')).toBe(true);
+    expect(root.ownerDocument.activeElement).toBe(flag);
+    flag.click();
+    shell.navigate('b');
+    expect(root.ownerDocument.activeElement).toBe(flag);
+    flag.click();
+    expect(shell.back()).toBe(true);
+    expect(root.ownerDocument.activeElement).toBe(flag);
+    shell.dispose();
+  });
+
+  it('keeps the picker open when WebKit blurs an item before a click', () => {
+    setLanguage('fr');
+    const root = setupRoot();
+    const store = storage();
+    const shell = createMenuShell(asRoot(root), { storage: store, onStart: vi.fn() });
+    const flag = labeled(root, 'Langue');
+    const french = button(root, 'Français');
+    const english = button(root, 'English');
+
+    flag.click();
+    french.dispatch('focusout', { relatedTarget: null });
+    expect(english.parent?.hidden).toBe(false);
+    english.click();
+    expect(labeled(root, 'Language')).toBe(flag);
+    expect(english.parent?.hidden).toBe(true);
+    expect(loadSettings(store).language).toBe('en');
+
+    flag.click();
+    english.dispatch('focusout', { relatedTarget: null });
+    flag.click();
+    expect(english.parent?.hidden).toBe(true);
+    shell.dispose();
+  });
+
+  it('keeps focus on Options and relabels, persists picks and keeps assigned colors', () => {
+    const root = setupRoot();
+    const store = storage();
+    const changed = vi.fn();
+    const shell = createMenuShell(asRoot(root), { storage: store, onStart: vi.fn(), onSettingsChange: changed });
+    const flag = labeled(root, 'Language');
+    flag.click();
+    const options = button(root, 'Options');
+    options.focus();
+    expect(button(root, 'English').parent?.hidden).toBe(true);
+    options.click();
+    const heading = labeled(root, 'Options').children[0];
+    expect(root.ownerDocument.activeElement).toBe(heading);
+    expect(button(root, 'English').parent?.hidden).toBe(true);
+    shell.show('players');
+    shell.setAssignedColors([{ color: hueColor(90), conflictName: 'Host' }]);
+    flag.click();
+    button(root, 'Français').click();
+    expect(labeled(root, 'Langue')).toBe(flag);
+    expect(button(root, 'Lancer la partie')).toBeDefined();
+    expect(changed.mock.lastCall?.[0].slots[0].name).toBe('Joueur 1');
+    expect(loadSettings(store).language).toBe('fr');
+    expect(labeled(root, 'Aperçu de la couleur du joueur 1').style.backgroundColor).toBe(hueColor(90));
+    expect(root.find((item) => item.textContent.includes('éviter Host'))).toBeDefined();
+    shell.dispose();
+    const next = setupRoot();
+    const reloaded = createMenuShell(asRoot(next), { storage: store, onStart: vi.fn() });
+    expect(reloaded.getSettings().slots[0].name).toBe('Joueur 1');
+    expect(labeled(next, 'Langue')).toBeDefined();
+    reloaded.dispose();
+  });
+
+  it('does not save a language when Sound is toggled', () => {
+    const root = setupRoot();
+    const store = storage();
+    const shell = createMenuShell(asRoot(root), { storage: store, onStart: vi.fn() });
+    labeled(root, 'Sound').click();
+    expect(loadSettings(store).language).toBeUndefined();
+    shell.dispose();
+  });
+
+  it('mounts all menu sections without untranslated dictionary entries in French', () => {
+    setLanguage('fr');
+    const root = setupRoot();
+    const store = storage();
+    const room = 'ABC';
+    const page = `http://localhost/?room=${room}`;
+    const player = 'Camille';
+    const otherPlayer = 'Dominique';
+    const settings = defaultSettings();
+    settings.slots[0] = { ...settings.slots[0], name: player, binding: { kind: 'phone' } };
+    settings.slots[1] = {
+      ...settings.slots[1], name: otherPlayer,
+      binding: { kind: 'gamepad', gamepadIndex: 0, left: { kind: 'button', index: 1 },
+        right: { kind: 'axis', index: 0, direction: -1 } },
+    };
+    saveSettings(settings, store);
+    const bindings = createBindingsSection(new EventTarget(), undefined, page);
+    const online = createOnlineSection({
+      create: async () => {}, join: async () => {}, watch: async () => {},
+      leave: () => {}, setComputerName: () => {},
+    }, page);
+    const shell = createMenuShell(asRoot(root), {
+      storage: store, onStart: vi.fn(),
+      sections: [bindings, createBonusesSection()],
+      onlineSection: online,
+    });
+    shell.show('players', player);
+    shell.setAssignedColors([{ color: settings.slots[0].color, conflictName: otherPlayer }]);
+    online.setView({
+      room, hostId: 'host', observers: [], matchRunning: false, settings: buildMatchConfig(settings),
+      players: settings.slots.slice(0, 2).map((slot, index) =>
+        ({ peerId: 'host', localSlot: index, slot: index, player: slot })),
+    }, 'host');
+    bindings.setController(0, { room, slot: 0, color: settings.slots[0].color, connected: false });
+
+    const english = new Set<string>(Object.entries(en).flatMap(([key, value]) =>
+      typeof value === 'string' && value !== fr[key as keyof typeof fr] ? [value] : []));
+    function compare<Args extends unknown[]>(
+      enEntry: (...args: Args) => string, frEntry: (...args: Args) => string, ...args: Args
+    ): void {
+      const text = enEntry(...args);
+      if (text !== frEntry(...args)) english.add(text);
+    }
+    for (let n = 1; n <= settings.slots.length; n++) {
+      for (const key of ['defaultPlayer', 'playerActivate', 'playerName', 'playerColor', 'playerSwatch',
+        'definePlayerKeys', 'usePhonePlayer'] as const) compare(en[key], fr[key], n);
+      for (const direction of [en.left, en.right, fr.left, fr.right]) {
+        compare(en.playerDirection, fr.playerDirection, n, direction);
+      }
+    }
+    for (const on of [true, false]) compare(en.soundState, fr.soundState, on);
+    compare(en.matchWinner, fr.matchWinner, player);
+    compare(en.colorConflict, fr.colorConflict, otherPlayer);
+    compare(en.roomMaximum, fr.roomMaximum, MAX_WORMS);
+    const seconds = settings.options.aimDurationTicks / TICK_RATE;
+    compare(en.seconds, fr.seconds, String(seconds), seconds);
+    for (const { key, min, max } of GAMEPLAY_SLIDERS) {
+      for (const label of [en[key], fr[key]]) {
+        compare(en.valueOf, fr.valueOf, label);
+        compare(en.gameplayBounds, fr.gameplayBounds, label, min, max);
+      }
+    }
+    for (const { key, min, max } of BONUS_OPTIONS) {
+      for (const label of [en[key], fr[key]]) compare(en.bonusBounds, fr.bonusBounds, label, min, max);
+    }
+    compare(en.padButton, fr.padButton, 1);
+    compare(en.padAxis, fr.padAxis, 0, '-');
+    for (const control of [en.padButton(1), fr.padButton(1), en.padAxis(0, '-'), fr.padAxis(0, '-')]) {
+      compare(en.padControl, fr.padControl, 0, control);
+      for (const pad of [en.padControl(0, control), fr.padControl(0, control)]) {
+        compare(en.pendingControl, fr.pendingControl, pad);
+      }
+    }
+    compare(en.rosterSlot, fr.rosterSlot, player, 1);
+    compare(en.rosterSlot, fr.rosterSlot, otherPlayer, 2);
+    compare(en.roomTitle, fr.roomTitle, room);
+    compare(en.inviteRoom, fr.inviteRoom, room);
+    // Include translated arguments too, to catch a French label in an English template.
+    for (const label of [en.room, en.phoneController, fr.room, fr.phoneController]) {
+      compare(en.qrAlt, fr.qrAlt, label);
+    }
+
+    const imageAlts: (string | null)[] = [];
+    function walk(node: ElementStub): void {
+      if (node.getAttribute('lang')) return;
+      expect(english.has(node.textContent), `${node.tag} text: ${node.textContent}`).toBe(false);
+      for (const name of ['aria-label', 'alt', 'title', 'aria-valuetext', 'data-rejected-text']) {
+        const value = node.getAttribute(name);
+        if (value !== null) expect(english.has(value), `${node.tag}[${name}]: ${value}`).toBe(false);
+      }
+      if (node.tag === 'img') imageAlts.push(node.getAttribute('alt'));
+      node.children.forEach(walk);
+    }
+    walk(root);
+    expect(imageAlts.sort()).toEqual(['QR code – Manette téléphone', 'QR code – Salon']);
+    shell.dispose();
+  });
+});
 
 describe('M4 online shell hook', () => {
   it('offers last match statistics only when available', () => {
@@ -284,7 +491,7 @@ describe('M4 online shell hook', () => {
       expect(loadSettings(store).slots[0].binding).toEqual({ kind: 'phone' });
 
       for (const label of ['Starting direction', 'Arena mode', 'Obstacles',
-        ...GAMEPLAY_SLIDERS.map(({ label }) => label)]) expect(labeled(root, label).disabled).toBe(true);
+        ...GAMEPLAY_SLIDERS.map(({ key }) => t(key))]) expect(labeled(root, label).disabled).toBe(true);
       expect(labeled(root, 'Aim duration (seconds)').getAttribute('aria-disabled')).toBe('true');
       expect(button(root, 'Start match').disabled).toBe(true);
       button(root, 'Start match').dispatch('click');
@@ -1435,7 +1642,8 @@ describe('M2-WU4 menu', () => {
       role: 'spinbutton', tabindex: '0', 'aria-valuemin': '1', 'aria-valuemax': '5',
       'aria-valuenow': '3', 'aria-valuetext': '3 seconds',
     });
-    for (const { label, min, max } of GAMEPLAY_SLIDERS) {
+    for (const { key, min, max } of GAMEPLAY_SLIDERS) {
+      const label = t(key);
       const slider = labeled(gameplay!, label);
       const output = labeled(gameplay!, `${label} value`);
       expect(slider).toMatchObject({ type: 'range', min: String(min), max: String(max), step: '1', value: '100' });
@@ -1548,7 +1756,8 @@ describe('M2-WU4 menu', () => {
     expect(obstacles.checked).toBe(false);
     obstacles.checked = true;
     obstacles.dispatch('change');
-    for (const { label, min } of GAMEPLAY_SLIDERS) {
+    for (const { key, min } of GAMEPLAY_SLIDERS) {
+      const label = t(key);
       const slider = labeled(root, label);
       slider.value = String(min);
       slider.dispatch('input');
@@ -1588,7 +1797,8 @@ describe('M2-WU4 menu', () => {
     expect(labeled(reloadedRoot, 'Glow intensity').value).toBe('off');
     expect(labeled(reloadedRoot, 'Glow intensity').disabled).toBe(true);
     expect(labeled(reloadedRoot, 'Performance').value).toBe('low');
-    for (const { label, min } of GAMEPLAY_SLIDERS) {
+    for (const { key, min } of GAMEPLAY_SLIDERS) {
+      const label = t(key);
       expect(labeled(reloadedRoot, label).value).toBe(String(min));
       expect(labeled(reloadedRoot, `${label} value`).textContent).toBe(`${min} %`);
     }
@@ -1774,7 +1984,7 @@ describe('M2-WU4 menu', () => {
     const shell = createMenuShell(asRoot(root), { storage: store, onStart });
     shell.setReadOnly(true);
     for (const label of ['Activate player 1', 'Player 1 name', 'Player 1 color',
-      'Starting direction', 'Arena mode', 'Obstacles', ...GAMEPLAY_SLIDERS.map(({ label }) => label)]) {
+      'Starting direction', 'Arena mode', 'Obstacles', ...GAMEPLAY_SLIDERS.map(({ key }) => t(key))]) {
       expect(labeled(root, label).disabled).toBe(true);
     }
     expect(labeled(root, 'Decrease aim duration').disabled).toBe(true);
@@ -1810,7 +2020,7 @@ describe('M2-WU4 menu', () => {
     shell.setReadOnly(false);
     expect(button.disabled).toBe(false);
     expect(labeled(root, 'Player 1 name').disabled).toBe(false);
-    for (const { label } of GAMEPLAY_SLIDERS) expect(labeled(root, label).disabled).toBe(false);
+    for (const { key } of GAMEPLAY_SLIDERS) expect(labeled(root, t(key)).disabled).toBe(false);
   });
 
   it('lets separate sections lock without losing settings owned by other sections', () => {
@@ -1828,7 +2038,7 @@ describe('M2-WU4 menu', () => {
     labeled(root, 'Starting direction').value = 'random';
     labeled(root, 'Arena mode').value = 'wrap-around';
     labeled(root, 'Obstacles').checked = true;
-    for (const { label, max } of GAMEPLAY_SLIDERS) labeled(root, label).value = String(max);
+    for (const { key, max } of GAMEPLAY_SLIDERS) labeled(root, t(key)).value = String(max);
     labeled(root, 'Look').value = 'oldschool';
     const updated = options.write(players.write(settings));
     expect(updated.slots).toEqual(settings.slots);

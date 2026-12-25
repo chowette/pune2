@@ -14,12 +14,12 @@ import type { Settings } from './types';
 export const SETTINGS_KEY = 'pune2.settings.v1';
 
 export const BONUS_OPTIONS = [
-  { key: 'maxStacks', label: 'Max stacks', min: 1, max: 5, step: 1, default: 2 },
-  { key: 'widthStrength', label: 'Width strength', min: 1, max: 4, step: 0.1, default: 3 },
-  { key: 'fastFactor', label: 'Fast factor', min: 1, max: 2, step: 0.1, default: 1.5 },
-  { key: 'slowFactor', label: 'Slow factor', min: 0.5, max: 1, step: 0.1, default: 0.7 },
-  { key: 'spawnIntervalSeconds', label: 'Spawn interval (seconds)', min: 1, max: 30, step: 1, default: 5 },
-  { key: 'maxPickups', label: 'Max pickups', min: 1, max: 10, step: 1, default: 3 },
+  { key: 'maxStacks', min: 1, max: 5, step: 1, default: 2 },
+  { key: 'widthStrength', min: 1, max: 4, step: 0.1, default: 3 },
+  { key: 'fastFactor', min: 1, max: 2, step: 0.1, default: 1.5 },
+  { key: 'slowFactor', min: 0.5, max: 1, step: 0.1, default: 0.7 },
+  { key: 'spawnIntervalSeconds', min: 1, max: 30, step: 1, default: 5 },
+  { key: 'maxPickups', min: 1, max: 10, step: 1, default: 3 },
 ] as const;
 
 export function validBonusValue(value: unknown, min: number, max: number, step: number): value is number {
@@ -34,9 +34,9 @@ const BONUS_DEFAULTS = {
 
 /** Shared by the menu and future Gameplay presets. */
 export const GAMEPLAY_SLIDERS = [
-  { key: 'speedPercent', label: 'Worm speed', min: MIN_SPEED_PERCENT, max: MAX_SPEED_PERCENT },
-  { key: 'gapSizePercent', label: 'Gap size', min: MIN_GAP_SIZE_PERCENT, max: MAX_GAP_SIZE_PERCENT },
-  { key: 'gapFrequencyPercent', label: 'Gap frequency', min: MIN_GAP_FREQUENCY_PERCENT, max: MAX_GAP_FREQUENCY_PERCENT },
+  { key: 'speedPercent', min: MIN_SPEED_PERCENT, max: MAX_SPEED_PERCENT },
+  { key: 'gapSizePercent', min: MIN_GAP_SIZE_PERCENT, max: MAX_GAP_SIZE_PERCENT },
+  { key: 'gapFrequencyPercent', min: MIN_GAP_FREQUENCY_PERCENT, max: MAX_GAP_FREQUENCY_PERCENT },
 ] as const;
 
 export function validGameplayValue(value: unknown, min: number, max: number): value is number {
@@ -145,6 +145,7 @@ export function loadSettings(storage: Pick<Storage, 'getItem'> = localStorage): 
         ? saved.performance : defaults.performance,
       look: saved.look === 'oldschool' || saved.look === 'neon' ? saved.look : 'neon',
       sound: typeof saved.sound === 'boolean' ? saved.sound : defaults.sound,
+      ...(saved.language === 'en' || saved.language === 'fr' ? { language: saved.language } : {}),
     };
   } catch {
     return defaults;

@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, PlaneG
 import { BONUS_DURATION_TICKS } from '../../sim/bonuses/constants';
 import { BONUS_CLASS, BONUS_KINDS } from '../../sim/bonuses/types';
 import type { BonusKind, ReadonlySimState } from '../../sim/types';
+import { PICTOGRAM_STROKE_WIDTH, PICTOGRAMS } from '../bonus-pictograms';
 import { PICKUP_STYLE } from '../bonuses';
 import type { LookFeatures } from '../look';
 
@@ -11,29 +12,9 @@ type Badge = {
   bar: Mesh<PlaneGeometry, MeshBasicMaterial>;
 };
 
-type Stroke = readonly [number, number, number, number, number?];
-
-/** Effect-specific line drawings, shared verbatim by both looks. */
-const PICTOGRAMS: Record<BonusKind, readonly Stroke[]> = {
-  fast: [[-6, -4, -2, 0], [-2, 0, -6, 4], [0, -4, 4, 0], [4, 0, 0, 4]],
-  slow: [[-3, -4, 1, 0], [1, 0, -3, 4], [-6, -4, -6, 4]],
-  thick: [[-5, 0, 5, 0, 4]],
-  thin: [[-5, 0, 5, 0, 1.3]],
-  'big-gaps': [[-6, -4, -6, 4], [-6, 4, -3, 4], [-6, -4, -3, -4],
-    [6, -4, 6, 4], [6, 4, 3, 4], [6, -4, 3, -4]],
-  'small-gaps': [[-6, 0, -1.5, 0], [1.5, 0, 6, 0], [-1.5, -3, -1.5, 3], [1.5, -3, 1.5, 3]],
-  'inverted-controls': [[-6, 2, 5, 2], [5, 2, 2, 5], [5, 2, 2, -1],
-    [6, -2, -5, -2], [-5, -2, -2, 1], [-5, -2, -2, -5]],
-  '90-degree-steering': [[-5, -5, -5, 4], [-5, 4, 5, 4], [5, 4, 2, 1], [5, 4, 2, 7]],
-  drunk: [[-6, 0, -4, 3], [-4, 3, -1, 3], [-1, 3, 1, -3],
-    [1, -3, 4, -3], [4, -3, 6, 0]],
-  'clear-board': [[-5, -5, 5, -5], [5, -5, 5, 5], [5, 5, -5, 5], [-5, 5, -5, -5],
-    [-3, -3, 3, 3], [-3, 3, 3, -3]],
-};
-
 function pictogram(kind: BonusKind): BufferGeometry {
   const positions: number[] = [];
-  for (const [ax, ay, bx, by, thickness = 1.5] of PICTOGRAMS[kind]) {
+  for (const [ax, ay, bx, by, thickness = PICTOGRAM_STROKE_WIDTH] of PICTOGRAMS[kind]) {
     const dx = bx - ax;
     const dy = by - ay;
     const scale = thickness / (2 * Math.hypot(dx, dy));

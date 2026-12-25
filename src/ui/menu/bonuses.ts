@@ -1,15 +1,10 @@
 import { BONUS_KINDS } from '../../sim/bonuses/types';
+import { formatNumber, t } from '../../i18n';
 import type { BonusKind } from '../../sim/types';
+import { createEffectIcon } from '../bonus-icon';
 import { BONUS_OPTIONS, defaultSettings, validBonusValue } from '../settings';
 import type { MenuSection } from '../types';
 import './bonuses.css';
-
-const LABELS: Record<BonusKind, string> = {
-  fast: 'Fast', slow: 'Slow', thin: 'Thin', thick: 'Thick',
-  'big-gaps': 'Big gaps', 'small-gaps': 'Small gaps',
-  'inverted-controls': 'Inverted controls', '90-degree-steering': '90° steering',
-  drunk: 'Drunk', 'clear-board': 'Clear board',
-};
 
 export function createBonusesSection(): MenuSection {
   let enabled: HTMLInputElement | undefined;
@@ -18,6 +13,7 @@ export function createBonusesSection(): MenuSection {
   const values = new Map<(typeof BONUS_OPTIONS)[number]['key'], HTMLInputElement>();
   const outputs = new Map<(typeof BONUS_OPTIONS)[number]['key'], HTMLOutputElement>();
   const buttons: HTMLButtonElement[] = [];
+  const labels: (() => void)[] = [];
 
   function updateDisabled(): void {
     if (!enabled) return;
@@ -31,40 +27,42 @@ export function createBonusesSection(): MenuSection {
     panel: 'Bonuses',
     mount(root) {
       const doc = root.ownerDocument;
-      function checkbox(text: string) {
+      function checkbox(text: () => string, icon?: SVGElement) {
         const label = doc.createElement('label');
         const input = doc.createElement('input');
         input.type = 'checkbox';
-        label.append(input, text);
+        const caption = doc.createElement('span');
+        labels.push(() => { caption.textContent = text(); });
+        label.append(input, ...(icon ? [icon] : []), caption);
         return { label, input };
       }
-      const toggle = checkbox('Enable bonuses');
+      const toggle = checkbox(() => t('enableBonuses'));
       enabled = toggle.input;
       enabled.addEventListener('change', updateDisabled);
       const choices = doc.createElement('fieldset');
       const legend = doc.createElement('legend');
-      legend.textContent = 'Pickup types';
+      labels.push(() => { legend.textContent = t('pickupTypes'); });
       choices.className = 'menu-bonuses__kinds';
       choices.append(legend);
       kinds.clear();
       for (const kind of BONUS_KINDS) {
-        const choice = checkbox(LABELS[kind]);
+        const choice = checkbox(() => t(kind), createEffectIcon(doc, kind));
         choice.input.value = kind;
         choices.append(choice.label);
         kinds.set(kind, choice.input);
       }
       buttons.length = 0;
-      function button(text: string, action: () => void): HTMLButtonElement {
+      function button(text: () => string, action: () => void): HTMLButtonElement {
         const element = doc.createElement('button');
         element.type = 'button';
-        element.textContent = text;
+        labels.push(() => { element.textContent = text(); });
         element.addEventListener('click', action);
         buttons.push(element);
         return element;
       }
       choices.append(
-        button('Check all', () => { for (const input of kinds.values()) input.checked = true; }),
-        button('Uncheck all', () => { for (const input of kinds.values()) input.checked = false; }),
+        button(() => t('checkAll'), () => { for (const input of kinds.values()) input.checked = true; }),
+        button(() => t('uncheckAll'), () => { for (const input of kinds.values()) input.checked = false; }),
       );
       const group = doc.createElement('div');
       group.className = 'menu-bonuses';
@@ -78,23 +76,30 @@ export function createBonusesSection(): MenuSection {
         input.min = String(option.min);
         input.max = String(option.max);
         input.step = String(option.step);
-        input.setAttribute('aria-label', option.label);
+        const caption = doc.createElement('span');
+        labels.push(() => {
+          caption.textContent = t(option.key);
+          input.setAttribute('aria-label', t(option.key));
+        });
         const output = doc.createElement('output');
-        input.addEventListener('input', () => { output.textContent = input.value; });
-        label.append(option.label, input, output);
+        const updateOutput = () => { output.textContent = formatNumber(Number(input.value), option.step < 1 ? 1 : 0); };
+        input.addEventListener('input', updateOutput);
+        labels.push(updateOutput);
+        label.append(caption, input, output);
         group.append(label);
         values.set(option.key, input);
         outputs.set(option.key, output);
       }
-      group.append(button('Reset values', () => {
+      group.append(button(() => t('resetValues'), () => {
         const defaults = defaultSettings().options.bonuses;
         for (const [key, input] of values) {
           input.value = String(defaults[key]);
           const output = outputs.get(key);
-          if (output) output.textContent = input.value;
+          if (output) output.textContent = formatNumber(Number(input.value), Number(input.step) < 1 ? 1 : 0);
         }
       }));
       root.append(group);
+      labels.forEach((update) => update());
       updateDisabled();
     },
     read(settings) {
@@ -104,10 +109,11 @@ export function createBonusesSection(): MenuSection {
       for (const [key, input] of values) {
         input.value = String(settings.options.bonuses[key]);
         const output = outputs.get(key);
-        if (output) output.textContent = input.value;
+        if (output) output.textContent = formatNumber(Number(input.value), Number(input.step) < 1 ? 1 : 0);
       }
       updateDisabled();
     },
+    relabel() { labels.forEach((update) => update()); },
     write(settings) {
       if (!enabled || readOnly) return settings;
       const bonuses = {

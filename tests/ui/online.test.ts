@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setLanguage } from '../../src/i18n';
 import { buildControllerUrl, buildRoomUrl } from '../../src/net/protocol';
 import type { LobbyView } from '../../src/net/protocol';
 import { createOnlineSection } from '../../src/ui/menu/online';
@@ -98,8 +99,23 @@ function lobby(): LobbyView {
 }
 
 beforeEach(() => { qrPayloads.length = 0; });
+afterEach(() => setLanguage('en'));
 
 describe('online room section', () => {
+  it('translates a host refusal and unnamed roster on a live language switch', async () => {
+    const app = setup();
+    app.actions.join.mockRejectedValueOnce(new Error('Match already started.'));
+    app.button('Join room').click();
+    await vi.waitFor(() => expect(app.button('Watch instead').hidden).toBe(false));
+    setLanguage('fr');
+    app.section.relabel!();
+    expect(find(app.root, (item) => item.attributes.get('role') === 'status').textContent)
+      .toBe('La partie a déjà commencé.');
+    app.section.setView(lobby(), 'host');
+    const roster = find(app.root, (item) => item.attributes.get('aria-label') === 'Liste du salon');
+    expect(roster.children[0].children[0].textContent).toBe('Ordinateur sans nom (hôte, vous)');
+    expect(find(app.root, (item) => item.tag === 'h3').textContent).toBe('Salon ABC 1');
+  });
   it.each(['Join room', 'Join room ABC 1'])('offers an enabled focused watch action after %s refusal', async (join) => {
     const app = setup();
     app.actions.join.mockRejectedValueOnce(new Error('Match already started.'));

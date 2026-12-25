@@ -1,9 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setLanguage } from '../../src/i18n';
 import type { StatsScreenProps } from '../../src/stats/types';
 import type { Renderer } from '../../src/render/types';
 import type { ReadonlySimState } from '../../src/sim/types';
 import { buildChartModel } from '../../src/ui/stats/charts';
 import { recordRoundShots } from '../../src/ui/stats/round-shots';
+import { createStatsScreen } from '../../src/ui/stats/screen';
+
+afterEach(() => setLanguage('en'));
 
 function fixture(): StatsScreenProps {
   return {
@@ -33,6 +37,32 @@ function fixture(): StatsScreenProps {
 }
 
 describe('statistics chart model', () => {
+  it('renders French chart labels and decimal running time', () => {
+    setLanguage('fr');
+    class Element {
+      children: Element[] = [];
+      textContent = '';
+      className = '';
+      style: Record<string, string> = {};
+      attributes = new Map<string, string>();
+      classList = { add: () => {} };
+      ownerDocument = doc;
+      append(...children: Element[]) { this.children.push(...children); }
+      setAttribute(key: string, value: string) { this.attributes.set(key, value); }
+      addEventListener() {}
+      removeEventListener() {}
+      focus() {}
+      remove() {}
+    }
+    const doc = { createElement: () => new Element(), createElementNS: () => new Element() };
+    const root = new Element();
+    createStatsScreen(root as unknown as HTMLElement, fixture());
+    const screen = root.children[0];
+    expect(screen.attributes.get('aria-label')).toBe('Statistiques de la partie');
+    expect(buildChartModel(fixture()).deaths[0].label).toBe('traînée\u00a0: Red');
+    expect(screen.children[1].children.some((item) => item.textContent === '2,0 s de jeu')).toBe(true);
+    expect(screen.children.some((item) => item.textContent === 'Continuer')).toBe(true);
+  });
   it('uses one running-time axis for score, dividers, deaths and alive bars', () => {
     const model = buildChartModel(fixture());
     const quarter = model.left + (model.right - model.left) / 4;

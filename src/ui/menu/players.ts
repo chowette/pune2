@@ -1,4 +1,5 @@
 import { MAX_LOCAL_PLAYERS } from '../../sim/constants';
+import { t } from '../../i18n';
 import { colorHue, hueColor, hueDistance, MIN_HUE_DISTANCE, snapHue, spreadHues } from '../hue';
 import { PLAYER_HUES } from '../palette';
 import type { MenuSection } from '../types';
@@ -11,6 +12,7 @@ interface PlayerControls {
   color: HTMLInputElement;
   swatch: HTMLElement;
   colorNotice: HTMLElement;
+  caption: HTMLElement;
   hex: string;
   displayedHex: string;
   assigned: boolean;
@@ -36,6 +38,8 @@ export function createPlayersSection(): PlayersSection {
   let keyNote: HTMLElement;
   let readOnly = false;
   let reset: HTMLButtonElement;
+  let legend: HTMLElement;
+  let assignedColors: readonly (AssignedColor | undefined)[] | null = null;
 
   function updateReset(): void {
     if (reset) reset.disabled = readOnly || !controls.some(({ active }) => active.checked);
@@ -79,7 +83,7 @@ export function createPlayersSection(): PlayersSection {
       const doc = root.ownerDocument;
       const group = doc.createElement('fieldset');
       group.className = 'menu-group';
-      const legend = doc.createElement('legend');
+      legend = doc.createElement('legend');
       legend.className = 'menu-visually-hidden';
       legend.textContent = 'Players';
       group.append(legend);
@@ -92,6 +96,7 @@ export function createPlayersSection(): PlayersSection {
         activeLabel.className = 'menu-player__toggle';
         const active = doc.createElement('input');
         active.type = 'checkbox';
+        active.setAttribute('data-player-activation', String(index + 1));
         active.setAttribute('aria-label', `Activate player ${index + 1}`);
         const caption = doc.createElement('span');
         caption.className = 'menu-player__caption';
@@ -126,7 +131,7 @@ export function createPlayersSection(): PlayersSection {
         card.append(activeLabel, fields, keys);
         grid.append(card);
         const control: PlayerControls = {
-          card, active, name, color, swatch, colorNotice, hex: '', displayedHex: '', assigned: false, lastRaw: 0,
+          card, active, name, color, swatch, colorNotice, caption, hex: '', displayedHex: '', assigned: false, lastRaw: 0,
         };
         controls.push(control);
         color.addEventListener('input', () => {
@@ -183,6 +188,21 @@ export function createPlayersSection(): PlayersSection {
         resetDirection(control);
       });
       updateReset();
+      this.setAssignedColors(assignedColors);
+    },
+    relabel() {
+      legend.textContent = t('players');
+      reset.textContent = t('resetColors');
+      controls.forEach((control, index) => {
+        const n = index + 1;
+        control.active.setAttribute('aria-label', t('playerActivate', n));
+        control.caption.textContent = t('defaultPlayer', n);
+        control.name.setAttribute('aria-label', t('playerName', n));
+        control.color.setAttribute('aria-label', t('playerColor', n));
+        control.swatch.setAttribute('aria-label', t('playerSwatch', n));
+        control.caption.setAttribute('data-rejected-text', t('rejectedSuffix'));
+      });
+      this.setAssignedColors(assignedColors);
     },
     write(settings) {
       if (readOnly) return settings;
@@ -206,11 +226,12 @@ export function createPlayersSection(): PlayersSection {
       updateReset();
     },
     setAssignedColors(assignments) {
+      assignedColors = assignments;
       controls.forEach((control, index) => {
         const assignment = assignments?.[index];
         control.assigned = assignment !== undefined;
         control.colorNotice.textContent = assignment?.conflictName
-          ? `Your color was changed to avoid ${assignment.conflictName}` : '';
+          ? t('colorConflict', assignment.conflictName) : '';
         control.colorNotice.hidden = !control.colorNotice.textContent;
         const hex = assignment?.color ?? control.hex;
         control.color.value = String(colorHue(hex));

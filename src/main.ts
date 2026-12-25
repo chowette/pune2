@@ -1,5 +1,6 @@
 import { createGameAudio } from './audio';
 import type { GameAudio } from './audio/types';
+import { detectLanguage, onLanguageChange, setLanguage, t } from './i18n';
 import { createReplayLog, saveToDevServer } from './replay/log';
 import { GamepadInput } from './input/gamepad';
 import { KeyboardInput } from './input/keyboard';
@@ -69,7 +70,9 @@ async function main(): Promise<void> {
   app.append(menuRoot, game, statsRoot);
 
   const cursor = createCursor(document);
-  applyLook(loadSettings().look, document.documentElement);
+  const initialSettings = loadSettings();
+  setLanguage(initialSettings.language ?? detectLanguage(navigator.languages));
+  applyLook(initialSettings.look, document.documentElement);
   const renderer = await createRenderer(canvas);
   const audio = createGameAudio();
   let computerName = loadComputerName();
@@ -177,13 +180,15 @@ async function main(): Promise<void> {
     }
     phoneSlots.forEach((_, slot) => showPhoneSlot(slot));
   }
+  let rejectedGuestCards: readonly number[] = [];
   function markRejectedGuestCards(rejected: readonly number[]): void {
+    rejectedGuestCards = rejected;
     menu.getSettings().slots.forEach((_, index) => {
-      const active = menuRoot.querySelector<HTMLInputElement>(`[aria-label="Activate player ${index + 1}"]`);
+      const active = menuRoot.querySelector<HTMLInputElement>(`[data-player-activation="${index + 1}"]`);
       if (!active) return;
       if (rejected.includes(index)) {
         active.setAttribute('aria-invalid', 'true');
-        active.setAttribute('aria-description', 'Change not accepted by the room.');
+        active.setAttribute('aria-description', t('rejectedChange'));
       } else {
         active.removeAttribute('aria-invalid');
         active.removeAttribute('aria-description');
@@ -673,7 +678,9 @@ async function main(): Promise<void> {
     }
   };
   window.addEventListener('keydown', onKeyDown);
+  const unsubscribeLanguage = onLanguageChange(() => markRejectedGuestCards(rejectedGuestCards));
   window.addEventListener('pagehide', () => {
+    unsubscribeLanguage();
     disposed = true;
     stopMenuPoll();
     closeStats();
@@ -694,5 +701,5 @@ async function main(): Promise<void> {
 void main().catch((error: unknown) => {
   console.error('Unable to start Pune 2', error);
   const app = document.querySelector('#app');
-  if (app) app.textContent = 'Unable to start the game. Please check your browser graphics support.';
+  if (app) app.textContent = t('fatalBoot');
 });

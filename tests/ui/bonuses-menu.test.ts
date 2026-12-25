@@ -1,19 +1,24 @@
 import { describe, expect, it } from 'vitest';
+import { PICKUP_STYLE } from '../../src/render/pickup-style';
 import { BONUS_KINDS } from '../../src/sim/bonuses/types';
 import { createBonusesSection } from '../../src/ui/menu/bonuses';
 import { buildMatchConfig } from '../../src/ui/menu/shell';
 import { defaultSettings } from '../../src/ui/settings';
 
 class ElementStub {
-  readonly ownerDocument = { createElement: (tag: string) => new ElementStub(tag) };
+  readonly ownerDocument = {
+    createElement: (tag: string) => new ElementStub(tag),
+    createElementNS: (_namespace: string, tag: string) => new ElementStub(tag),
+  };
   readonly children: ElementStub[] = [];
+  readonly attributes: Record<string, string> = {};
   constructor(readonly tag = 'root') {}
   checked = false;
   disabled = false;
   type = '';
   value = '';
   textContent = '';
-  setAttribute(): void {}
+  setAttribute(name: string, value: string): void { this.attributes[name] = value; }
   private onChange = () => {};
   private onClick = () => {};
 
@@ -37,6 +42,9 @@ class ElementStub {
   buttons(): ElementStub[] {
     return this.tag === 'button' ? [this] : this.children.flatMap((child) => child.buttons());
   }
+  all(tag: string): ElementStub[] {
+    return [...(this.tag === tag ? [this] : []), ...this.children.flatMap((child) => child.all(tag))];
+  }
 }
 
 function mount(section: ReturnType<typeof createBonusesSection>) {
@@ -48,6 +56,17 @@ function mount(section: ReturnType<typeof createBonusesSection>) {
 }
 
 describe('Bonuses menu', () => {
+  it('draws the overhead icon, upright and in its class colour, beside each pickup type', () => {
+    const root = new ElementStub();
+    createBonusesSection().mount(root as unknown as HTMLElement);
+    const choices = root.all('label').filter((label) => label.all('svg').length > 0);
+    expect(choices.map((label) => label.children[0].value)).toEqual(BONUS_KINDS);
+    const steering = choices[BONUS_KINDS.indexOf('90-degree-steering')].children[1];
+    expect(steering.attributes.color).toBe(PICKUP_STYLE.bad.color);
+    // First stroke runs from the bottom (world y -5) to the top (world y 4).
+    expect(steering.children[0].attributes).toMatchObject({ x1: '-5', y1: '5', x2: '-5', y2: '-4' });
+  });
+
   it('round-trips enabled and selected kinds and forwards the disabled and enabled configs', () => {
     const settings = defaultSettings();
     const section = createBonusesSection();

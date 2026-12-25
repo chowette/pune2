@@ -1,4 +1,5 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
+import { setLanguage } from '../../src/i18n';
 import { createPause } from '../../src/ui/pause';
 
 class ElementStub extends EventTarget {
@@ -29,6 +30,20 @@ class DocumentStub {
   activeElement?: ElementStub;
   createElement(): ElementStub { return new ElementStub(this); }
 }
+
+afterEach(() => setLanguage('en'));
+
+it('shows pause controls and countdown in French', () => {
+  setLanguage('fr');
+  const document = new DocumentStub();
+  const container = document.createElement();
+  const pause = createPause(container as unknown as HTMLElement, { onResume: vi.fn(), onQuit: vi.fn() });
+  const [dialog] = container.children;
+  expect(dialog.children.map((item) => item.textContent)).toEqual(['En pause', 'Reprendre', 'Quitter vers le menu']);
+  pause.countdown(3000);
+  expect(dialog.children[0].textContent).toBe('Reprise dans 3');
+  pause.dispose();
+});
 
 it('moves the focus between Resume and Quit with Up and Down', () => {
   const document = new DocumentStub();

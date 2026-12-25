@@ -1,6 +1,7 @@
 import type { ReadonlySimState, Vec3 } from '../sim/types';
 import type { BonusOptions, MatchConfig, PlayerSlot } from '../sim/types';
 import type { RenderGlow, RenderLook, RenderPerformance } from '../render/types';
+import type { Language } from '../i18n';
 
 type MatchOptions = Pick<MatchConfig,
   'startMode' | 'aimDurationTicks' | 'speedPercent' | 'gapSizePercent' | 'gapFrequencyPercent'
@@ -16,6 +17,7 @@ export interface Settings {
   performance: RenderPerformance;
   look: RenderLook;
   sound: boolean;
+  language?: Language;
 }
 
 /** Menu sound cues: a focus move, a value increase or decrease, an activation and a step back. */
@@ -30,6 +32,7 @@ export interface MenuSection {
   mountInvite?(parent: HTMLElement): void;
   mountCards?(slots: readonly HTMLElement[], note: HTMLElement): void;
   read(settings: Settings): void;
+  relabel?(): void;
   write(settings: Settings): Settings;
   setReadOnly(readOnly: boolean): void;
 }

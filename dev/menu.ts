@@ -1,6 +1,7 @@
 import { createMenuShell } from '../src/ui/menu/shell';
 import { createWormArt } from '../src/ui/menu/worm';
 import { applyLook, defaultSettings, saveSettings } from '../src/ui/settings';
+import { setLanguage } from '../src/i18n';
 
 const samples = document.getElementById('samples')!;
 const result = document.getElementById('result')!;
@@ -10,6 +11,7 @@ const storage = {
   setItem: (key: string, value: string) => { entries.set(key, value); },
 };
 const settings = defaultSettings();
+setLanguage(new URLSearchParams(location.search).get('lang') === 'fr' ? 'fr' : 'en');
 settings.look = new URLSearchParams(location.search).get('look') === 'oldschool' ? 'oldschool' : 'neon';
 saveSettings(settings, storage);
 applyLook(settings.look, document.documentElement);

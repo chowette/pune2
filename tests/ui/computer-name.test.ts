@@ -1,5 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
-import { COMPUTER_NAME_KEY, generateComputerName, loadComputerName, saveComputerName } from '../../src/ui/computer-name';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setLanguage } from '../../src/i18n';
+import { MAX_COMPUTER_NAME_LENGTH, normalizeComputerName } from '../../src/net/protocol';
+import { COMPUTER_NAME_KEY, FRENCH_ADJECTIVES, FRENCH_NOUNS, generateComputerName, loadComputerName, saveComputerName } from '../../src/ui/computer-name';
+
+afterEach(() => setLanguage('en'));
 
 function storage() {
   const entries = new Map<string, string>();
@@ -10,6 +14,19 @@ function storage() {
 }
 
 describe('browser computer name', () => {
+  it('uses French noun-adjective agreement and every pair fits the wire', () => {
+    setLanguage('fr');
+    for (const [i, noun] of FRENCH_NOUNS.entries()) {
+      for (const [j, adjective] of FRENCH_ADJECTIVES.entries()) {
+        const random = vi.fn().mockReturnValueOnce(i / FRENCH_NOUNS.length)
+          .mockReturnValueOnce(j / FRENCH_ADJECTIVES.length);
+        const name = generateComputerName(random);
+        expect(name).toBe(`${noun.noun} ${adjective[noun.gender]}`);
+        expect([...name].length).toBeLessThanOrEqual(MAX_COMPUTER_NAME_LENGTH);
+        expect(normalizeComputerName(name)).toBe(name);
+      }
+    }
+  });
   it('draws an adjective and a noun independently', () => {
     expect(generateComputerName(() => 0)).toBe('Dizzy Worm');
     const random = vi.fn().mockReturnValueOnce(0.999).mockReturnValueOnce(0);

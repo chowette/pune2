@@ -115,6 +115,8 @@ class ElementStub extends EventTarget {
   }
   querySelector(selector: string): ElementStub | null {
     const label = /^\[aria-label="([^"]+)"\]$/.exec(selector)?.[1];
+    const player = /^\[data-player-activation="([^"]+)"\]$/.exec(selector)?.[1];
+    if (player) return this.find((element) => element.attributes.get('data-player-activation') === player) ?? null;
     return this.find((element) => element.attributes.get('aria-label') === label) ?? null;
   }
 }
@@ -173,7 +175,7 @@ function rosterSlots(roster: ElementStub): ElementStub[] {
   return roster.children.flatMap((computer) => computer.children[1]?.children ?? []);
 }
 
-async function boot(store = storage(), href = 'http://localhost/') {
+async function boot(store = storage(), href = 'http://localhost/', languages?: string[]) {
   const document = new DocumentStub();
   const window = Object.assign(new EventTarget(), { location: { href } });
   const pads: ({ index: number; connected: boolean; buttons: { pressed: boolean }[]; axes: number[] } | null)[] = [];
@@ -181,7 +183,7 @@ async function boot(store = storage(), href = 'http://localhost/') {
   let nextFrame = 0;
   vi.stubGlobal('document', document);
   vi.stubGlobal('window', window);
-  vi.stubGlobal('navigator', { getGamepads: () => pads });
+  vi.stubGlobal('navigator', { getGamepads: () => pads, languages });
   vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => {
     const id = ++nextFrame;
     frames.set(id, frame);
@@ -232,6 +234,13 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+it('detects a French browser without saving the guessed language', async () => {
+  const store = storage();
+  const { document } = await boot(store, 'http://localhost/', ['fr-FR']);
+  expect(document.documentElement.getAttribute('lang')).toBe('fr');
+  expect(loadSettings(store).language).toBeUndefined();
 });
 
 it.each([

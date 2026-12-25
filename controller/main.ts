@@ -1,14 +1,22 @@
 import { parseControllerUrl } from '../src/net/protocol';
+import { detectLanguage, errorText, setLanguage, t } from '../src/i18n';
 import { TrysteroTransport } from '../src/net/trystero';
 import { mountController } from './controller';
 
 async function main(): Promise<void> {
+  setLanguage(detectLanguage(navigator.languages));
   const root = document.querySelector<HTMLElement>('#controller')!;
   const status = root.querySelector<HTMLElement>('.controller-status')!;
+  document.title = t('controllerTitle');
+  root.setAttribute('aria-label', t('phoneController'));
+  const sides = root.querySelectorAll<HTMLElement>('.controller-side');
+  sides[0].setAttribute('aria-label', t('turnLeft'));
+  sides[1].setAttribute('aria-label', t('turnRight'));
+  status.textContent = t('waitingConnection');
   const url = window.location.href;
   const address = parseControllerUrl(url);
   if (!address) {
-    status.textContent = 'Invalid controller link.';
+    status.textContent = t('invalidControllerLink');
     return;
   }
   let cleanup: (() => void) | undefined;
@@ -31,7 +39,7 @@ async function main(): Promise<void> {
     };
   } catch (error) {
     cleanup?.();
-    status.textContent = error instanceof Error ? error.message : 'Unable to connect.';
+    status.textContent = error instanceof Error ? errorText(error) : t('unableConnect');
   }
 }
 

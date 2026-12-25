@@ -6,6 +6,37 @@
   --menu-glow: none;
 }
 
+.menu-language { position: relative; }
+.menu .menu-language__button {
+  width: 2.8rem;
+  min-width: 2.8rem;
+  height: 2.2rem;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 24px 16px;
+}
+.menu-language .flag-en { background-image: url('./art/flag-en.svg'); }
+.menu-language .flag-fr { background-image: url('./art/flag-fr.svg'); }
+.menu-language__list {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  min-width: 9rem;
+  padding: 0.25rem;
+  border: 1px solid currentColor;
+  background: #080d16;
+}
+.menu-language__list[hidden] { display: none; }
+.menu .menu-language__item {
+  display: block;
+  width: 100%;
+  padding-left: 2.2rem;
+  text-align: left;
+  background-position: 0.4rem center;
+  background-repeat: no-repeat;
+  background-size: 24px 16px;
+}
+
 .menu {
   box-sizing: border-box;
   display: flex;

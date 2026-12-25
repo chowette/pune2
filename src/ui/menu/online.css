@@ -63,7 +63,7 @@
 }
 
 .menu-player__toggle input[aria-invalid="true"] ~ .menu-player__caption::after {
-  content: " — change not accepted";
+  content: attr(data-rejected-text);
   display: block;
   color: #ff9a9a;
 }

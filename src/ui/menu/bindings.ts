@@ -1,4 +1,5 @@
 import type { CapturedGamepadControl, GamepadInput } from '../../input/gamepad';
+import { t } from '../../i18n';
 import type { Binding, GamepadControl } from '../../input/types';
 import type { ControllerView } from '../../net/protocol';
 import { MAX_LOCAL_PLAYERS } from '../../sim/constants';
@@ -16,6 +17,7 @@ type BindingControls = {
   define: HTMLButtonElement;
   phone: HTMLButtonElement;
   phoneInfo: HTMLElement;
+  legend?: HTMLElement;
 };
 
 export interface BindingsSection extends MenuSection {
@@ -27,8 +29,8 @@ export interface BindingsSection extends MenuSection {
 
 function describeControl(control: GamepadControl): string {
   return control.kind === 'button'
-    ? `Button ${control.index}`
-    : `Axis ${control.index} ${control.direction === -1 ? '-' : '+'}`;
+    ? t('padButton', control.index)
+    : t('padAxis', control.index, control.direction === -1 ? '-' : '+');
 }
 
 /** Capture physical keyboard codes or controls from an optional polling source. */
@@ -46,6 +48,8 @@ export function createBindingsSection(
   let capture: Capture | undefined;
   let frame: number | undefined;
   let layout: KeyLayout | undefined;
+  let hint: HTMLElement | undefined;
+  let container: HTMLElement | undefined;
   const pending = new Map<number, Map<number, PendingControls>>();
   const controllers = new Map<number, ControllerView>();
 
@@ -126,8 +130,9 @@ export function createBindingsSection(
   function createControls(root: HTMLElement, slot: number, list: boolean): BindingControls {
     const doc = root.ownerDocument;
     const group = doc.createElement(list ? 'fieldset' : 'div');
+    let legend: HTMLElement | undefined;
     if (list) {
-      const legend = doc.createElement('legend');
+      legend = doc.createElement('legend');
       legend.textContent = `Player ${slot + 1}`;
       group.append(legend);
     }
@@ -178,7 +183,7 @@ export function createBindingsSection(
     secondary.append(define, phone);
     group.append(secondary, phoneInfo);
     root.append(group);
-    return { root: group, buttons, warnings, define, phone, phoneInfo };
+    return { root: group, buttons, warnings, define, phone, phoneInfo, legend };
   }
 
   function render(): void {
@@ -189,7 +194,17 @@ export function createBindingsSection(
         if (code) counts.set(code, (counts.get(code) ?? 0) + 1);
       }
     }
-    controls.forEach(({ buttons, warnings, define, phone, phoneInfo }, slot) => {
+    if (hint) hint.textContent = t('gamepadHint');
+    container?.setAttribute('aria-label', t('keyBindings'));
+    controls.forEach(({ buttons, warnings, define, phone, phoneInfo, legend }, slot) => {
+      if (legend) legend.textContent = t('defaultPlayer', slot + 1);
+      define.textContent = t('define');
+      define.setAttribute('aria-label', t('definePlayerKeys', slot + 1));
+      phone.textContent = t('usePhone');
+      phone.setAttribute('aria-label', t('usePhonePlayer', slot + 1));
+      for (const direction of ['left', 'right'] as const) {
+        buttons[direction].setAttribute('aria-label', t('playerDirection', slot + 1, t(direction)));
+      }
       const binding = bindings[slot];
       if (!binding) return;
       define.disabled = readOnly;
@@ -198,26 +213,26 @@ export function createBindingsSection(
       phoneInfo.replaceChildren();
       if (binding.kind === 'phone' && activeSlots[slot]) {
         const view = controllers.get(slot);
-        if (!secureContext) phoneInfo.textContent = 'Phone controllers need HTTPS (or localhost)';
+        if (!secureContext) phoneInfo.textContent = t('phoneSecure');
         else if (view) phoneInfo.append(createPhoneSlot(phoneInfo.ownerDocument, page ?? window.location.href, view));
-        else phoneInfo.textContent = 'Waiting for a controller room.';
+        else phoneInfo.textContent = t('phoneWaiting');
       }
       for (const direction of ['left', 'right'] as const) {
         const code = binding.kind === 'key' ? binding[direction] : '';
         const conflict = code !== '' && (counts.get(code) ?? 0) > 1;
         const value = binding.kind === 'gamepad'
-          ? `Pad ${binding.gamepadIndex}: ${describeControl(binding[direction])}`
-          : binding.kind === 'phone' ? 'Phone' : code ? describeKey(code, layout) : 'Unbound';
+          ? t('padControl', binding.gamepadIndex, describeControl(binding[direction]))
+          : binding.kind === 'phone' ? t('phone') : code ? describeKey(code, layout) : t('unbound');
         const waiting = [...pending.get(slot)?.entries() ?? []]
           .filter(([, pair]) => pair[direction])
-          .map(([index, pair]) => `Pad ${index}: ${describeControl(pair[direction]!)} (pending)`);
+          .map(([index, pair]) => t('pendingControl', t('padControl', index, describeControl(pair[direction]!))));
         const button = buttons[direction];
         button.disabled = readOnly;
         button.setAttribute('data-conflict', String(conflict));
         button.textContent = capture?.slot === slot && capture.direction === direction
-          ? `Press a key${gamepad ? ' or gamepad control' : ''}`
+          ? t(gamepad ? 'pressKeyOrPad' : 'pressKey')
           : [value, ...waiting].join('; ');
-        warnings[direction].textContent = conflict ? 'Duplicate key' : '';
+        warnings[direction].textContent = conflict ? t('duplicateKey') : '';
         warnings[direction].hidden = !conflict;
       }
     });
@@ -265,19 +280,22 @@ export function createBindingsSection(
     },
     mount(root) {
       clearMount();
-      const container = root.ownerDocument.createElement('section');
+      container = root.ownerDocument.createElement('section');
       container.setAttribute('aria-label', 'Key bindings');
-      const hint = root.ownerDocument.createElement('p');
+      hint = root.ownerDocument.createElement('p');
       hint.textContent = 'A gamepad appears after a button press.';
       container.append(hint);
       root.append(container);
       mounted = [container];
-      controls = Array.from({ length: MAX_LOCAL_PLAYERS }, (_, slot) => createControls(container, slot, true));
+      const target = container;
+      controls = Array.from({ length: MAX_LOCAL_PLAYERS }, (_, slot) => createControls(target, slot, true));
       render();
     },
     mountCards(slots, note) {
       clearMount();
-      note.textContent = 'A gamepad appears after a button press.';
+      container = undefined;
+      hint = note;
+      note.textContent = t('gamepadHint');
       controls = slots.map((slot, index) => createControls(slot, index, false));
       mounted = controls.map(({ root }) => root);
       render();
@@ -290,6 +308,7 @@ export function createBindingsSection(
       render();
       refreshLayout();
     },
+    relabel() { render(); },
     write(settings) {
       return {
         ...settings,

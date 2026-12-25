@@ -3,6 +3,9 @@ import {
   MIN_AIM_DURATION_TICKS, MIN_PLAYERS,
 } from '../../sim/constants';
 import type { MenuAction } from '../../input/gamepad';
+import { errorText, getLanguage, onLanguageChange, setLanguage, t, TextError } from '../../i18n';
+import type { Language } from '../../i18n';
+import { en } from '../../i18n/en';
 import type { MatchConfig } from '../../sim/types';
 import { colorHue, hueDistance, MIN_HUE_DISTANCE } from '../hue';
 import { BONUS_OPTIONS, defaultSettings, GAMEPLAY_SLIDERS, loadSettings, saveSettings, validBonusValue, validGameplayValue } from '../settings';
@@ -22,30 +25,30 @@ export function buildMatchConfig(settings: Settings, mode: 'local' | 'online' | 
 function makeMatchConfig(settings: Settings, minimumLocal: number): MatchConfig {
   if (settings.slots.length !== MAX_LOCAL_PLAYERS
     || settings.slots.filter((slot) => slot.active).length < minimumLocal) {
-    throw new Error(minimumLocal === 1 ? 'Activate at least one local player.' : 'Activate at least two players.');
+    throw new TextError(minimumLocal === 1 ? 'activateOne' : 'activateTwo');
   }
   if (settings.slots.some((slot) => slot.active && (
     !slot.name.trim() || !/^#[0-9a-f]{6}$/i.test(slot.color)
   ))) {
-    throw new Error('Active players need a name and a valid color.');
+    throw new TextError('playerNameColor');
   }
   const hues = settings.slots.filter((slot) => slot.active).map((slot) => colorHue(slot.color));
   if (hues.some((hue, index) => hues.slice(index + 1)
     .some((other) => hueDistance(hue, other) < MIN_HUE_DISTANCE))) {
-    throw new Error('Active player colors must be at least 30 degrees apart.');
+    throw new TextError('playerColorsApart');
   }
   const { startMode, aimDurationTicks, arenaMode, obstacles, speedPercent, gapSizePercent, gapFrequencyPercent } = settings.options;
   if (!['toward-center', 'random', 'aim', 'aim-random'].includes(startMode)
     || !validGameplayValue(aimDurationTicks, MIN_AIM_DURATION_TICKS, MAX_AIM_DURATION_TICKS)) {
-    throw new Error('Choose a starting direction and an aim duration between 1 and 5 seconds.');
+    throw new TextError('startingDirectionError');
   }
-  for (const { key, label, min, max } of GAMEPLAY_SLIDERS) {
+  for (const { key, min, max } of GAMEPLAY_SLIDERS) {
     if (!validGameplayValue(settings.options[key], min, max)) {
-      throw new Error(`${label} must be between ${min} and ${max} percent.`);
+      throw new TextError('gameplayBounds', en[key], min, max);
     }
-    for (const { key, label, min, max, step } of BONUS_OPTIONS) {
+    for (const { key, min, max, step } of BONUS_OPTIONS) {
       if (!validBonusValue(settings.options.bonuses[key], min, max, step)) {
-        throw new Error(`${label} must be between ${min} and ${max}.`);
+        throw new TextError('bonusBounds', en[key], min, max);
       }
     }
   }
@@ -120,8 +123,32 @@ export function createMenuShell(root: HTMLElement, options: MenuShellOptions): M
   sound.type = 'button';
   sound.className = 'menu-sound';
   sound.setAttribute('aria-label', 'Sound');
+  const languageWrap = doc.createElement('div');
+  languageWrap.className = 'menu-language';
+  const languageButton = doc.createElement('button');
+  languageButton.type = 'button';
+  languageButton.className = 'menu-language__button';
+  languageButton.setAttribute('aria-haspopup', 'menu');
+  languageButton.setAttribute('aria-expanded', 'false');
+  const languageList = doc.createElement('div');
+  languageList.className = 'menu-language__list';
+  languageList.id = `menu-language-${++nextMessageId}`;
+  languageList.setAttribute('role', 'menu');
+  languageButton.setAttribute('aria-controls', languageList.id);
+  languageList.hidden = true;
+  const languageItems = (['en', 'fr'] as const).map((lang) => {
+    const item = doc.createElement('button');
+    item.type = 'button';
+    item.className = `menu-language__item flag-${lang}`;
+    item.setAttribute('role', 'menuitemradio');
+    item.setAttribute('lang', lang);
+    item.textContent = lang === 'en' ? 'English' : 'Français';
+    languageList.append(item);
+    return item;
+  });
+  languageWrap.append(languageButton, languageList);
   const header = doc.createElement('header');
-  header.append(title, tagline, sound);
+  header.append(title, tagline, sound, languageWrap);
   const resultLine = doc.createElement('div');
   resultLine.className = 'menu-result-line';
   resultLine.append(banner);
@@ -148,8 +175,16 @@ export function createMenuShell(root: HTMLElement, options: MenuShellOptions): M
   const optionsSection = createOptionsSection();
   const sections = [playersSection, ...extraSections, ...(options.onlineSection ? [options.onlineSection] : []), optionsSection];
   let settings = loadSettings(options.storage);
+  function localizeDefaults(): void {
+    settings = { ...settings, slots: settings.slots.map((slot, index) => {
+      const n = index + 1;
+      return slot.name === `Player ${n}` || slot.name === `Joueur ${n}`
+        ? { ...slot, name: t('defaultPlayer', n) } : slot;
+    }) };
+  }
+  localizeDefaults();
   function updateSound(): void {
-    sound.textContent = `Sound: ${settings.sound ? 'on' : 'off'}`;
+    sound.textContent = t('soundState', settings.sound);
     sound.setAttribute('aria-pressed', String(settings.sound));
   }
   updateSound();
@@ -160,12 +195,15 @@ export function createMenuShell(root: HTMLElement, options: MenuShellOptions): M
   const controlSections = extraSections.filter((section) => !section.mountCards && !section.panel);
   const panelSections = extraSections.filter((section) => section.panel);
   const extraPanels: HTMLDetailsElement[] = [];
+  let controlsSummary: HTMLElement | undefined;
+  const panelSummaries: { summary: HTMLElement; section: MenuSection }[] = [];
   for (const section of cardSections) section.mountCards!(playersSection.keySlots, playersSection.keyNote);
   let controls: HTMLDetailsElement | undefined;
   if (controlSections.length) {
     controls = doc.createElement('details');
     controls.className = 'menu-panel';
     const summary = doc.createElement('summary');
+    controlsSummary = summary;
     summary.textContent = 'Controls';
     controls.append(summary);
     for (const section of controlSections) section.mount(controls);
@@ -176,6 +214,7 @@ export function createMenuShell(root: HTMLElement, options: MenuShellOptions): M
     details.className = 'menu-panel';
     const summary = doc.createElement('summary');
     summary.textContent = section.panel!;
+    panelSummaries.push({ summary, section });
     details.append(summary);
     section.mount(details);
     details.open = false;
@@ -185,10 +224,13 @@ export function createMenuShell(root: HTMLElement, options: MenuShellOptions): M
   optionsSection.mount(steps.options.container);
   sections.forEach((section) => section.read(settings));
 
+  let winner: string | undefined;
   function show(next: MenuStep, result?: string): void {
+    closeLanguage(false);
     trail.length = 0;
     if (result !== undefined) {
-      banner.textContent = result ? `${result} wins the match!` : '';
+      winner = result || undefined;
+      banner.textContent = winner ? t('matchWinner', winner) : '';
       updateResultLine();
     }
     if (next !== step) {
@@ -207,6 +249,11 @@ export function createMenuShell(root: HTMLElement, options: MenuShellOptions): M
     options.onCue?.(name);
   }
   function back(): boolean {
+    if (!languageList.hidden) {
+      closeLanguage(true);
+      cue('back');
+      return true;
+    }
     if (step === 'players') return false;
     show('players');
     cue('back');
@@ -238,6 +285,10 @@ export function createMenuShell(root: HTMLElement, options: MenuShellOptions): M
         walk(child);
       }
     }
+    if (!languageList.hidden) {
+      walk(languageList);
+      return result;
+    }
     walk(header);
     walk(resultLine);
     walk(steps[step].container);
@@ -247,11 +298,20 @@ export function createMenuShell(root: HTMLElement, options: MenuShellOptions): M
   function clearPadInput(): void {
     panel.removeAttribute('data-input');
   }
-  function pointerDown(): void {
+  function insideLanguage(target: EventTarget | null): boolean {
+    for (let node = target as HTMLElement | null; node; node = node.parentElement) {
+      if (node === languageWrap) return true;
+    }
+    return false;
+  }
+  function pointerDown(event: Event): void {
+    if (!insideLanguage(event.target)) closeLanguage(false);
     trail.length = 0;
     clearPadInput();
   }
-  function focusOut(): void {
+  function focusOut(event: FocusEvent): void {
+    // WebKit may blur an item on press without focusing the pressed button.
+    if (event.relatedTarget !== null && !insideLanguage(event.relatedTarget)) closeLanguage(false);
     if (!movingFocus) trail.length = 0;
   }
   function focusMove(element: HTMLElement): void {
@@ -365,6 +425,7 @@ export function createMenuShell(root: HTMLElement, options: MenuShellOptions): M
   function handleKey(event: KeyboardEvent): boolean {
     clearPadInput();
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return false;
+    if (event.code === 'Escape' && !languageList.hidden) return back();
     const active = doc.activeElement as HTMLElement | null;
     if (event.code === 'Enter') {
       if (active?.tagName !== 'INPUT' || (active as HTMLInputElement).type !== 'checkbox'
@@ -435,9 +496,69 @@ export function createMenuShell(root: HTMLElement, options: MenuShellOptions): M
   let guest = false;
   let remotePlayerCount: number | null = null;
 
+  function closeLanguage(focus: boolean): void {
+    if (languageList.hidden) return;
+    languageList.hidden = true;
+    languageButton.setAttribute('aria-expanded', 'false');
+    trail.length = 0;
+    if (focus) languageButton.focus();
+  }
+  function outsidePointerDown(event: Event): void {
+    if (!insideLanguage(event.target)) closeLanguage(false);
+  }
+  function toggleLanguage(): void {
+    if (!languageList.hidden) {
+      closeLanguage(false);
+      return;
+    }
+    languageList.hidden = false;
+    languageButton.setAttribute('aria-expanded', 'true');
+    languageItems[getLanguage() === 'en' ? 0 : 1].focus();
+  }
+  function pickLanguage(lang: Language): void {
+    settings = { ...settings, language: lang };
+    setLanguage(lang);
+    if (!locked) {
+      localizeDefaults();
+      playersSection.read(settings);
+    }
+    saveSettings(settings, options.storage);
+    options.onSettingsChange?.(settings);
+    closeLanguage(true);
+    validate();
+  }
+  function relabel(): void {
+    panel.setAttribute('aria-label', t('matchSetup'));
+    tagline.textContent = t('tagline');
+    sound.setAttribute('aria-label', t('sound'));
+    updateSound();
+    languageButton.setAttribute('aria-label', t('language'));
+    languageButton.className = `menu-language__button flag-${getLanguage()}`;
+    languageItems.forEach((item, index) => {
+      item.setAttribute('aria-checked', String((index === 0 ? 'en' : 'fr') === getLanguage()));
+    });
+    for (const name of ['players', 'options'] as const) {
+      const label = t(name);
+      steps[name].container.setAttribute('aria-label', label);
+      steps[name].heading.textContent = label;
+    }
+    if (controlsSummary) controlsSummary.textContent = t('controls');
+    panelSummaries.forEach(({ summary, section }) => {
+      summary.textContent = section.panel === 'Bonuses' ? t('bonuses') : section.panel ?? '';
+    });
+    if (controlsButton) controlsButton.textContent = t('controls');
+    optionsButton.textContent = t('options');
+    backButton.textContent = t('back');
+    start.textContent = t('startMatch');
+    lastStats.textContent = t('lastStatistics');
+    banner.textContent = winner ? t('matchWinner', winner) : '';
+    sections.forEach((section) => section.relabel?.());
+    validate();
+  }
+
   function validate(): MatchConfig | undefined {
     if (guest) {
-      message.textContent = 'The host starts the match.';
+      message.textContent = t('hostStarts');
       start.disabled = true;
       return undefined;
     }
@@ -445,16 +566,16 @@ export function createMenuShell(root: HTMLElement, options: MenuShellOptions): M
       const localCount = settings.slots.filter((slot) => slot.active).length;
       const config = buildMatchConfig(settings, remotePlayerCount === null ? 'local' : 'online-lobby');
       if (!locked && remotePlayerCount !== null && localCount + remotePlayerCount < MIN_PLAYERS) {
-        throw new Error('At least two local and remote players are needed.');
+        throw new TextError('onlineNeedsPlayers');
       }
       if (!locked && remotePlayerCount !== null && localCount + remotePlayerCount > MAX_WORMS) {
-        throw new Error(`A room can have at most ${MAX_WORMS} players.`);
+        throw new TextError('roomMaximum', MAX_WORMS);
       }
       message.textContent = '';
       start.disabled = locked;
       return config;
     } catch (error) {
-      message.textContent = error instanceof Error ? error.message : 'Invalid match settings.';
+      message.textContent = error instanceof Error ? errorText(error) : t('invalidMatch');
       start.disabled = true;
       return undefined;
     }
@@ -477,13 +598,14 @@ export function createMenuShell(root: HTMLElement, options: MenuShellOptions): M
     const config = validate();
     if (!locked && !guest && config) {
       banner.textContent = '';
+      winner = undefined;
       updateResultLine();
       cue('confirm');
       options.onStart(config);
     }
   }
   function navigate(action: MenuAction): void {
-    if (action === 'b' && step === 'players') return;
+    if (action === 'b' && step === 'players' && languageList.hidden) return;
     panel.setAttribute('data-input', 'pad');
     if (action === 'b') {
       back();
@@ -507,8 +629,13 @@ export function createMenuShell(root: HTMLElement, options: MenuShellOptions): M
   panel.addEventListener('click', clickCue);
   panel.addEventListener('focusout', focusOut);
   panel.addEventListener('keydown', clearPadInput);
+  doc.addEventListener?.('pointerdown', outsidePointerDown);
   start.addEventListener('click', begin);
   sound.addEventListener('click', toggleSound);
+  languageButton.addEventListener('click', toggleLanguage);
+  languageItems.forEach((item, index) => item.addEventListener('click', () => pickLanguage(index === 0 ? 'en' : 'fr')));
+  const unsubscribeLanguage = onLanguageChange(relabel);
+  relabel();
   validate();
   show('players');
 
@@ -579,6 +706,9 @@ export function createMenuShell(root: HTMLElement, options: MenuShellOptions): M
       panel.removeEventListener('keydown', clearPadInput);
       start.removeEventListener('click', begin);
       sound.removeEventListener('click', toggleSound);
+      languageButton.removeEventListener('click', toggleLanguage);
+      doc.removeEventListener?.('pointerdown', outsidePointerDown);
+      unsubscribeLanguage();
       panel.remove();
     },
   };

@@ -23,6 +23,20 @@ function memoryStorage(): Storage {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('settings', () => {
+  it('only persists a valid explicit language', () => {
+    const storage = memoryStorage();
+    for (const language of [null, 'de', '', 1, false]) {
+      storage.setItem(SETTINGS_KEY, JSON.stringify({ language }));
+      expect(loadSettings(storage).language).toBeUndefined();
+    }
+    saveSettings(defaultSettings(), storage);
+    expect(JSON.parse(storage.getItem(SETTINGS_KEY)!)).not.toHaveProperty('language');
+    for (const language of ['en', 'fr'] as const) {
+      saveSettings({ ...defaultSettings(), language }, storage);
+      expect(loadSettings(storage).language).toBe(language);
+    }
+  });
+
   it('round-trips slots, bindings, match options, glow, performance and look under one versioned key', () => {
     const storage = memoryStorage();
     vi.stubGlobal('localStorage', storage);
@@ -118,9 +132,9 @@ describe('settings', () => {
       bonuses: defaults.options.bonuses,
     });
     expect(GAMEPLAY_SLIDERS).toEqual([
-      { key: 'speedPercent', label: 'Worm speed', min: 75, max: 200 },
-      { key: 'gapSizePercent', label: 'Gap size', min: 60, max: 300 },
-      { key: 'gapFrequencyPercent', label: 'Gap frequency', min: 50, max: 800 },
+      { key: 'speedPercent', min: 75, max: 200 },
+      { key: 'gapSizePercent', min: 60, max: 300 },
+      { key: 'gapFrequencyPercent', min: 50, max: 800 },
     ]);
     storage.setItem(SETTINGS_KEY, JSON.stringify({ options: { gapIntervalPercent: 200 } }));
     expect(loadSettings(storage).options.gapFrequencyPercent).toBe(100);

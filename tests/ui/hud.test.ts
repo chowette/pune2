@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLanguage } from '../../src/i18n';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createFixture } from '../../dev/fixtures';
@@ -9,6 +10,7 @@ import { createStatsRecorder } from '../../src/stats/recorder';
 import { PICKUP_STYLE } from '../../src/render/pickup-style';
 
 describe('HUD formatting', () => {
+  afterEach(() => setLanguage('en'));
   it('shows each fixture player and their match totals in slot colors', () => {
     expect(formatHudPlayers(createFixture())).toEqual([
       { slot: 0, name: 'Player 1', color: PLAYER_COLORS[0], score: '4', gaps: '1', distance: '320' },
@@ -55,6 +57,15 @@ describe('HUD formatting', () => {
   }
 
   describe('digital HUD', () => {
+    it('renders French score captions', () => {
+      setLanguage('fr');
+      const { container, hud } = mountFixture();
+      hud.update(createFixture());
+      const panel = container.children[0];
+      expect(panel.attributes.get('aria-label')).toBe('Scores des joueurs');
+      expect(panel.children[0].children[2].children[0].children[0].textContent).toBe('Trous traversés\u00a0: ');
+      hud.dispose();
+    });
     const css = readFileSync(new URL('../../src/ui/hud.css', import.meta.url), 'utf8');
     const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
       .map(([, selector, declarations]) => ({ selector: selector.trim(), declarations }));

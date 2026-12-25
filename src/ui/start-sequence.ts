@@ -1,4 +1,5 @@
 import { MIN_WIN_LEAD, TICK_RATE } from '../sim/constants';
+import { t } from '../i18n';
 import { targetScore } from '../sim/match';
 import type { ReadonlySimState, Vec3 } from '../sim/types';
 import { createNameTags } from './name-tags';
@@ -22,7 +23,7 @@ export interface StartSequence<Point = Vec3> {
 }
 
 export function formatTarget(players: number): string {
-  return `First to ${targetScore(players)} points - ${MIN_WIN_LEAD} point lead`;
+  return t('targetRules', targetScore(players), MIN_WIN_LEAD);
 }
 
 /** Only the first round has a loop-held intro before simulation tick 1. */
@@ -41,14 +42,14 @@ export function startSequenceFrame<Point>(
       ? state.worms.find((worm) => worm.alive)
       : state.worms.reduce((best, worm) => worm.score > best.score ? worm : best);
     const text = winner
-      ? `${state.config.slots[winner.slot].name} wins the ${state.phase === 'round-end' ? 'round' : 'match!'}`
-      : 'Draw';
+      ? t(state.phase === 'round-end' ? 'roundWinner' : 'sequenceWinner', state.config.slots[winner.slot].name)
+      : t('draw');
     return { text, kind: 'message', scale: 1, opacity: 1 };
   }
   if (state.phase !== 'start-pause') return undefined;
   if (state.round === 1 && introElapsedMs < INTRO_MS) {
     return {
-      text: introElapsedMs < RULES_MS ? formatTarget(state.worms.length) : 'Ready?',
+      text: introElapsedMs < RULES_MS ? formatTarget(state.worms.length) : t('ready'),
       kind: 'message',
       scale: 1,
       opacity: 1,

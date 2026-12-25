@@ -1,4 +1,5 @@
 import qrcode from 'qrcode-generator';
+import { t } from '../../i18n';
 import { buildControllerUrl } from '../../net/protocol';
 import type { ControllerView } from '../../net/protocol';
 import './online.css';
@@ -12,7 +13,7 @@ export function createQrLink(doc: Document, url: string, label: string): HTMLEle
   qr.make();
   const image = doc.createElement('img');
   image.setAttribute('src', qr.createDataURL(3, 12));
-  image.setAttribute('alt', `${label} QR code`);
+  image.setAttribute('alt', t('qrAlt', label));
   const link = doc.createElement('a');
   link.setAttribute('href', url);
   link.textContent = url;
@@ -25,7 +26,7 @@ export function createPhoneSlot(doc: Document, page: string | URL, view: Control
   const container = doc.createElement('div');
   container.className = 'menu-phone';
   const status = doc.createElement('p');
-  status.textContent = view.connected ? 'Phone connected' : 'Scan to connect phone';
-  container.append(status, createQrLink(doc, buildControllerUrl(page, view.room, view.slot), 'Phone controller'));
+  status.textContent = view.connected ? t('phoneConnected') : t('phoneScan');
+  container.append(status, createQrLink(doc, buildControllerUrl(page, view.room, view.slot), t('phoneController')));
   return container;
 }

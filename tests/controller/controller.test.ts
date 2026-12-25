@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountController } from '../../controller/controller';
+import { setLanguage } from '../../src/i18n';
 import { createLoopbackNetwork } from '../../src/net/loopback';
 import type { ProtocolMessage } from '../../src/net/protocol';
 
@@ -25,7 +26,27 @@ class ControllerRoot extends EventTarget {
 }
 
 describe('phone controller', () => {
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => { vi.useRealTimers(); setLanguage('en'); });
+
+  it('shows French connection statuses', async () => {
+    setLanguage('fr');
+    vi.useFakeTimers();
+    const network = createLoopbackNetwork();
+    const phone = network.connect('phone');
+    const root = new ControllerRoot();
+    expect(mountController(root.element(), 'https://example.test/?room=abc&slot=8', phone)).toBeNull();
+    expect(root.status.textContent).toBe('Lien de manette invalide.');
+    const controller = mountController(root.element(), 'https://example.test/?room=abc&slot=0', phone);
+    const host = network.connect('host');
+    await vi.advanceTimersByTimeAsync(0);
+    host.send('phone', { type: 'controller-feedback', slot: 0, color: '#fff', death: false });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(root.status.textContent).toBe('Connecté');
+    host.close();
+    expect(root.status.textContent).toBe('En attente de connexion…');
+    controller?.dispose();
+    phone.close();
+  });
 
   it('maps simultaneous touches, moves, cancellation and blur to immediate input messages', async () => {
     vi.useFakeTimers();

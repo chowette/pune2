@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import './pause.css';
 
 export interface PauseOverlay {
@@ -18,17 +19,17 @@ export function createPause(
   overlay.className = 'pause';
   overlay.hidden = true;
   overlay.setAttribute('role', 'dialog');
-  overlay.setAttribute('aria-label', observing ? 'Observing' : 'Paused');
+  overlay.setAttribute('aria-label', t(observing ? 'observing' : 'paused'));
   overlay.setAttribute('aria-modal', 'true');
   const title = doc.createElement('h2');
-  title.textContent = observing ? 'Observing' : 'Paused';
+  title.textContent = t(observing ? 'observing' : 'paused');
   const status = observing ? doc.createElement('p') : title;
   const resume = doc.createElement('button');
   resume.type = 'button';
-  resume.textContent = 'Resume';
+  resume.textContent = t('resume');
   const quit = doc.createElement('button');
   quit.type = 'button';
-  quit.textContent = 'Quit to menu';
+  quit.textContent = t('quitToMenu');
   const choices = observing ? [quit] : [resume, quit];
   let enableTimer: ReturnType<typeof setTimeout> | undefined;
   let countdownTimer: ReturnType<typeof setInterval> | undefined;
@@ -56,7 +57,7 @@ export function createPause(
   return {
     show(names, resumeDelayMs = 0) {
       clearTimers();
-      status.textContent = names ? `game paused by ${names.join(', ')}` : observing ? '' : 'Paused';
+      status.textContent = names ? t('pausedBy', names.join(', ')) : observing ? '' : t('paused');
       resume.disabled = resumeDelayMs > 0;
       if (resume.disabled) enableTimer = setTimeout(() => { resume.disabled = false; }, resumeDelayMs);
       overlay.hidden = false;
@@ -67,7 +68,7 @@ export function createPause(
       resume.disabled = true;
       const start = performance.now();
       const update = () => {
-        status.textContent = `Resuming in ${Math.max(1, Math.ceil((durationMs - (performance.now() - start)) / 1000))}`;
+        status.textContent = t('resumingIn', Math.max(1, Math.ceil((durationMs - (performance.now() - start)) / 1000)));
       };
       update();
       countdownTimer = setInterval(update, 1000);

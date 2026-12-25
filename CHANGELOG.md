@@ -1,5 +1,10 @@
 # Changelog - Pune 2
 
+## 0.8.0 - 2026-12-25
+
+- Added English and French language selection, browser-language detection and a translated phone controller.
+- The Bonuses options show, next to each pickup type, the icon that appears over a worm's head.
+
 ## 0.7.0 - 2026-12-25
 
 First public release.

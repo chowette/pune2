@@ -1,4 +1,5 @@
 import { buildRoomUrl, MATCH_ALREADY_STARTED, normalizeComputerName, parseRoomUrl, UNNAMED_COMPUTER } from '../../net/protocol';
+import { errorText, t } from '../../i18n';
 import type { LobbyActions, LobbyView, PeerId } from '../../net/protocol';
 import type { MenuSection } from '../types';
 import { createQrLink } from './phone-slot';
@@ -25,20 +26,21 @@ function renderRoster(roster: HTMLElement, view: LobbyView, selfId?: PeerId): vo
   roster.replaceChildren(...computers.map(({ peerId, name }) => {
     const localPlayers = players.filter((player) => player.peerId === peerId);
     const markers = [
-      ...(peerId === view.hostId ? ['host'] : []),
-      ...(peerId === selfId ? ['you'] : []),
-      ...(localPlayers.length === 0 ? ['watching'] : []),
+      ...(peerId === view.hostId ? [t('host')] : []),
+      ...(peerId === selfId ? [t('you')] : []),
+      ...(localPlayers.length === 0 ? [t('watching')] : []),
     ];
     const computer = doc.createElement('li');
     const label = doc.createElement('span');
-    const computerName = normalizeComputerName(name) || UNNAMED_COMPUTER;
+    const rawName = normalizeComputerName(name) || UNNAMED_COMPUTER;
+    const computerName = rawName === UNNAMED_COMPUTER ? t('unnamedComputer') : rawName;
     label.textContent = markers.length ? `${computerName} (${markers.join(', ')})` : computerName;
     computer.append(label);
     if (localPlayers.length) {
       const slots = doc.createElement('ul');
       for (const { player, slot } of localPlayers) {
         const entry = doc.createElement('li');
-        entry.textContent = `${player.name} (slot ${slot + 1})`;
+        entry.textContent = t('rosterSlot', player.name, slot + 1);
         entry.style.color = player.color;
         slots.append(entry);
       }
@@ -75,6 +77,14 @@ export function createOnlineSection(
   let renderedRoom: string | undefined;
   let invite: HTMLElement | undefined;
   let inviteJoin: HTMLButtonElement | undefined;
+  let nameEditor: HTMLInputElement | undefined;
+  let displayedName = '';
+  let lastError: string | null = null;
+  const labels: (() => void)[] = [];
+
+  function displayName(): string {
+    return computerName === UNNAMED_COMPUTER ? t('unnamedComputer') : computerName;
+  }
 
   function render(): void {
     if (!root) return;
@@ -97,8 +107,8 @@ export function createOnlineSection(
     matchNote.hidden = readOnly || !view.matchRunning || selfId === view.hostId;
     if (renderedRoom !== view.room) {
       renderedRoom = view.room;
-      title.textContent = `Room ${view.room}`;
-      roomLink.replaceChildren(createQrLink(root.ownerDocument, buildRoomUrl(page, view.room), 'Room'));
+      title.textContent = t('roomTitle', view.room);
+      roomLink.replaceChildren(createQrLink(root.ownerDocument, buildRoomUrl(page, view.room), t('room')));
     }
     renderRoster(roster, view, selfId);
   }
@@ -107,20 +117,24 @@ export function createOnlineSection(
     const label = doc.createElement('label');
     label.className = 'menu-online__line';
     const caption = doc.createElement('span');
-    caption.textContent = 'This computer:';
+    labels.push(() => { caption.textContent = t('thisComputer'); });
     const editor = doc.createElement('input');
     editor.type = 'text';
-    editor.value = computerName;
+    nameEditor = editor;
+    displayedName = displayName();
+    editor.value = displayedName;
     // The name belongs to the browser, not to player settings or match locks.
     editor.addEventListener('input', (event) => event.stopPropagation());
     editor.addEventListener('change', (event) => {
       event.stopPropagation();
-      const name = normalizeComputerName(editor.value);
-      editor.value = name || computerName;
+      const name = editor.value === displayedName ? computerName : normalizeComputerName(editor.value);
+      editor.value = name || displayName();
       if (name && name !== computerName) {
         computerName = name;
         actions.setComputerName(name);
       }
+      displayedName = displayName();
+      editor.value = displayedName;
     });
     editor.addEventListener('keydown', (event) => {
       if (event.code === 'Enter' && !event.isComposing) editor.blur();
@@ -131,7 +145,8 @@ export function createOnlineSection(
 
   function setError(error: string | null): void {
     watchRoom = undefined;
-    status.textContent = error ?? '';
+    lastError = error;
+    status.textContent = error ? errorText(error) : '';
     status.hidden = !error;
     if (watch) watch.hidden = true;
   }
@@ -162,11 +177,16 @@ export function createOnlineSection(
       invite = doc.createElement('div');
       invite.className = 'menu-online__line menu-online__invite';
       const label = doc.createElement('span');
-      label.textContent = `Join room ${inviteCode}`;
+      labels.push(() => { label.textContent = t('inviteRoom', inviteCode); });
       inviteJoin = doc.createElement('button');
       inviteJoin.type = 'button';
       inviteJoin.textContent = 'Join';
       inviteJoin.setAttribute('aria-label', label.textContent);
+      const inviteButton = inviteJoin;
+      labels.push(() => {
+        inviteButton.textContent = t('join');
+        inviteButton.setAttribute('aria-label', t('inviteRoom', inviteCode));
+      });
       inviteJoin.addEventListener('click', () => { void run(() => actions.join(inviteCode), inviteCode); });
       invite.append(label, inviteJoin);
       parent.append(invite);
@@ -177,22 +197,27 @@ export function createOnlineSection(
       root = doc.createElement('section');
       root.className = 'menu-online';
       root.setAttribute('aria-label', 'Online room');
+      labels.push(() => { root?.setAttribute('aria-label', t('onlineRoom')); });
       entry = doc.createElement('div');
       entry.className = 'menu-online__line';
       const prompt = doc.createElement('span');
       prompt.textContent = 'Friends elsewhere?';
+      labels.push(() => { prompt.textContent = t('friendsElsewhere'); });
       input = doc.createElement('input');
       input.type = 'text';
       input.setAttribute('aria-label', 'Room code');
+      labels.push(() => { input.setAttribute('aria-label', t('roomCode')); });
       input.value = parseRoomUrl(page) ?? '';
       create = doc.createElement('button');
       create.type = 'button';
       create.textContent = 'Create room';
+      labels.push(() => { create.textContent = t('createRoom'); });
       create.addEventListener('click', () => { void run(() => actions.create(input.value.trim() || undefined)); });
       join = doc.createElement('button');
       join.type = 'button';
       join.textContent = 'Join';
       join.setAttribute('aria-label', 'Join room');
+      labels.push(() => { join.textContent = t('join'); join.setAttribute('aria-label', t('joinRoom')); });
       join.addEventListener('click', () => {
         const code = input.value.trim();
         if (!code) {
@@ -205,6 +230,7 @@ export function createOnlineSection(
       leave = doc.createElement('button');
       leave.type = 'button';
       leave.textContent = 'Leave room';
+      labels.push(() => { leave.textContent = t('leaveRoom'); });
       leave.addEventListener('click', () => { if (view) actions.leave(); });
       const statusLine = doc.createElement('div');
       statusLine.className = 'menu-online__status';
@@ -213,6 +239,7 @@ export function createOnlineSection(
       watch = doc.createElement('button');
       watch.type = 'button';
       watch.textContent = 'Watch instead';
+      labels.push(() => { watch.textContent = t('watchInstead'); });
       watch.className = 'menu-online__watch';
       watch.addEventListener('click', () => {
         const code = watchRoom;
@@ -225,14 +252,25 @@ export function createOnlineSection(
       matchNote = doc.createElement('p');
       matchNote.className = 'menu-online__note';
       matchNote.textContent = 'Match in progress. Players ticked here join the next one.';
+      labels.push(() => { matchNote.textContent = t('matchInProgress'); });
       roomLink = doc.createElement('div');
       roster = doc.createElement('ul');
       roster.setAttribute('aria-label', 'Room roster');
+      labels.push(() => { roster.setAttribute('aria-label', t('roomRoster')); });
       roster.className = 'menu-online__computers';
       room.append(title, matchNote, roomLink, roster);
       root.append(createNameField(doc), entry, room, statusLine);
       parent.append(root);
       setError(null);
+      labels.forEach((update) => update());
+      render();
+    },
+    relabel() {
+      labels.forEach((update) => update());
+      if (nameEditor && nameEditor.value === displayedName) nameEditor.value = displayName();
+      displayedName = displayName();
+      if (status) status.textContent = lastError ? errorText(lastError) : '';
+      renderedRoom = undefined;
       render();
     },
     read() {},

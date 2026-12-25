@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLanguage } from '../../src/i18n';
 import { createFixture } from '../../dev/fixtures';
 import { TICK_RATE } from '../../src/sim/constants';
 import {
@@ -21,6 +22,12 @@ function paused(round = 1, ticks = 180) {
 }
 
 describe('start sequence frames', () => {
+  afterEach(() => setLanguage('en'));
+  it('shows French rules and ready prompt', () => {
+    setLanguage('fr');
+    expect(formatTarget(2)).toBe('Premier à 10 points - 2 points d’avance');
+    expect(startSequenceFrame(paused(), 0, RULES_MS)?.text).toBe('Prêts\u00a0?');
+  });
   it('formats the target and lead for 2–6 players', () => {
     for (let players = 2; players <= 6; players++) {
       expect(formatTarget(players)).toBe(`First to ${(players - 1) * 10} points - 2 point lead`);

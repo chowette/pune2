@@ -18,6 +18,16 @@
   gap: 0.4rem;
 }
 
+.menu-bonuses__kinds input,
+.menu-bonuses__kinds svg {
+  flex: none;
+}
+
+.menu-bonuses__kinds svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
 .menu-bonuses input:focus-visible {
   box-shadow: var(--menu-glow);
 }

@@ -1,4 +1,5 @@
 import type { ReadonlySimState, Vec3 } from '../sim/types';
+import { t } from '../i18n';
 import { PICKUP_STYLE } from '../render/pickup-style';
 import type { BonusClass, PlayerTotals } from '../stats/types';
 import type { Hud } from './types';
@@ -20,7 +21,7 @@ export function formatHudPlayers<Point>(state: ReadonlySimState<Point>): HudPlay
     const player = state.config.slots[worm.slot];
     return {
       slot: worm.slot,
-      name: player?.name ?? `Player ${worm.slot + 1}`,
+      name: player?.name ?? t('defaultPlayer', worm.slot + 1),
       color: player?.color ?? '#ffffff',
       score: String(worm.score),
       gaps: String(worm.gapsCrossed),
@@ -46,11 +47,11 @@ export function createHud<Point = Vec3>(
   const document = container.ownerDocument;
   const panel = document.createElement('aside');
   panel.className = 'hud';
-  panel.setAttribute('aria-label', 'Player scores');
+  panel.setAttribute('aria-label', t('playerScores'));
   if (observing) {
     const label = document.createElement('p');
     label.className = 'hud-observing';
-    label.textContent = 'Observing';
+    label.textContent = t('observing');
     panel.append(label);
     panel.setAttribute('data-observing', 'true');
   }
@@ -71,16 +72,16 @@ export function createHud<Point = Vec3>(
       row.className = `hud-player__stat hud-player__${kind}`;
       const caption = document.createElement('span');
       caption.className = 'hud-player__label';
-      caption.textContent = `${label}: `;
+      caption.textContent = t('statCaption', label);
       const value = document.createElement('span');
       value.className = 'hud-player__value';
       row.append(caption, value);
       return { row, value };
     }
 
-    const score = stat('Score', 'score');
-    const gaps = stat('Gaps crossed', 'gaps');
-    const distance = stat('Distance', 'distance');
+    const score = stat(t('score'), 'score');
+    const gaps = stat(t('gapsCrossed'), 'gaps');
+    const distance = stat(t('distance'), 'distance');
     stats.append(gaps.row, distance.row);
     block.append(name);
     let chips: HTMLElement | undefined;
@@ -140,8 +141,8 @@ export function createHud<Point = Vec3>(
             const received = total?.received.byClass[kind] ?? 0;
             const chip = elements.counts[kind];
             const label = kind === 'bad'
-              ? `Bad bonuses: ${collected} collected, ${received} received`
-              : `${kind === 'good' ? 'Good' : 'Global'} bonuses: ${collected} collected`;
+              ? t('badBonuses', collected, received)
+              : t(kind === 'good' ? 'goodBonuses' : 'globalBonuses', collected);
             chip.setAttribute('title', label);
             chip.setAttribute('aria-label', label);
             const value = chip.lastElementChild;

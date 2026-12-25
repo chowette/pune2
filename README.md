@@ -20,6 +20,7 @@ score wins the match.
   worms, and Clear board removes every trail. Each kind can be switched on or off
   and tuned.
 - **Two looks**: neon (glow, bloom, light trails) and a flat oldschool style.
+- **Languages**: English and French, guessed from the browser or chosen live in the menu.
 - **Statistics screen** after each match: score and survival charts, player
   totals, an arena picture per round, and a downloadable replay file.
 

@@ -1,4 +1,5 @@
 import { parseControllerUrl } from '../src/net/protocol';
+import { t } from '../src/i18n';
 import type { ControllerActions, PeerId } from '../src/net/protocol';
 import type { Transport } from '../src/net/transport';
 
@@ -19,7 +20,7 @@ export function mountController(root: HTMLElement, url: string | URL, transport:
   if (!status) throw new Error('Controller status element is missing.');
   const address = parseControllerUrl(url);
   if (!address) {
-    status.textContent = 'Invalid controller link.';
+    status.textContent = t('invalidControllerLink');
     return null;
   }
   const { room, slot } = address;
@@ -82,7 +83,7 @@ export function mountController(root: HTMLElement, url: string | URL, transport:
   const unlistenMessage = transport.onMessage((peerId, message) => {
     if (message.type !== 'controller-feedback' || message.slot !== slot) return;
     host = peerId;
-    status.textContent = 'Connected';
+    status.textContent = t('connected');
     root.style.setProperty('--player-color', message.color);
     flash();
     if (message.death) view?.navigator.vibrate?.(200);
@@ -94,7 +95,7 @@ export function mountController(root: HTMLElement, url: string | URL, transport:
   const unlistenLeave = transport.onPeerLeave((peerId) => {
     if (peerId === host) {
       host = null;
-      status.textContent = 'Waiting for connection…';
+      status.textContent = t('waitingConnection');
     }
   });
   root.addEventListener('pointerdown', down);
