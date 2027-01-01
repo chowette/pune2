@@ -14,4 +14,11 @@ describe('clear board', () => {
     expect(state.clearedBeforeTick).toBe(201);
     expect(state.gates.filter((gate) => gate.tick >= state.clearedBeforeTick)).toEqual([]);
   });
+
+  it('removes the remains of dead worms only', () => {
+    const state = createFixture();
+    state.worms[0].alive = false;
+    clearBoard(state);
+    expect(state.worms.map((worm) => worm.cleared ?? false)).toEqual(state.worms.map((_, index) => index === 0));
+  });
 });

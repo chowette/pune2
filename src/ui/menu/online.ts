@@ -1,6 +1,8 @@
 import { buildRoomUrl, MATCH_ALREADY_STARTED, normalizeComputerName, parseRoomUrl, UNNAMED_COMPUTER } from '../../net/protocol';
+import { isTauri, openExternal, WEB_VERSION_URL } from '../../desktop';
 import { errorText, t } from '../../i18n';
 import type { LobbyActions, LobbyView, PeerId } from '../../net/protocol';
+import type { NetMode } from '../../net/protocol';
 import type { MenuSection } from '../types';
 import { createQrLink } from './phone-slot';
 import './online.css';
@@ -53,6 +55,7 @@ function renderRoster(roster: HTMLElement, view: LobbyView, selfId?: PeerId): vo
 /** URL room codes are only suggestions; joining always requires an explicit action. */
 export function createOnlineSection(
   actions: LobbyActions, page: string | URL = window.location.href, initialName = UNNAMED_COMPUTER,
+  webRtcAvailable = true,
 ): OnlineSection {
   const inviteCode = parseRoomUrl(page);
   let computerName = normalizeComputerName(initialName) || UNNAMED_COMPUTER;
@@ -79,6 +82,8 @@ export function createOnlineSection(
   let inviteJoin: HTMLButtonElement | undefined;
   let nameEditor: HTMLInputElement | undefined;
   let displayedName = '';
+  let savedMode: NetMode = 'rollback';
+  let modeSelect: HTMLSelectElement;
   let lastError: string | null = null;
   const labels: (() => void)[] = [];
 
@@ -88,14 +93,16 @@ export function createOnlineSection(
 
   function render(): void {
     if (!root) return;
-    const unavailable = readOnly || busy || view !== null;
+    const unavailable = !webRtcAvailable || readOnly || busy || view !== null;
     create.disabled = unavailable;
     join.disabled = unavailable;
     input.disabled = unavailable;
+    modeSelect.disabled = readOnly || (view !== null && selfId !== view.hostId);
+    modeSelect.value = view && selfId !== view.hostId ? view.netMode ?? 'host' : savedMode;
     if (invite) invite.hidden = view !== null;
     if (inviteJoin) inviteJoin.disabled = unavailable;
     watch.hidden = !watchRoom || view !== null;
-    watch.disabled = busy || readOnly;
+    watch.disabled = !webRtcAvailable || busy || readOnly;
     entry.hidden = view !== null;
     room.hidden = view === null;
     if (!view) {
@@ -108,7 +115,9 @@ export function createOnlineSection(
     if (renderedRoom !== view.room) {
       renderedRoom = view.room;
       title.textContent = t('roomTitle', view.room);
-      roomLink.replaceChildren(createQrLink(root.ownerDocument, buildRoomUrl(page, view.room), t('room')));
+      roomLink.replaceChildren(createQrLink(
+        root.ownerDocument, buildRoomUrl(isTauri() ? WEB_VERSION_URL : page, view.room), t('room'),
+      ));
     }
     renderRoster(roster, view, selfId);
   }
@@ -152,7 +161,7 @@ export function createOnlineSection(
   }
 
   async function run(action: () => Promise<void>, joiningRoom?: string): Promise<void> {
-    if (busy || readOnly || view) return;
+    if (!webRtcAvailable || busy || readOnly || view) return;
     busy = true;
     setError(null);
     render();
@@ -198,6 +207,23 @@ export function createOnlineSection(
       root.className = 'menu-online';
       root.setAttribute('aria-label', 'Online room');
       labels.push(() => { root?.setAttribute('aria-label', t('onlineRoom')); });
+      const modeLabel = doc.createElement('label');
+      modeLabel.className = 'menu-online__line';
+      const modeCaption = doc.createElement('span');
+      labels.push(() => { modeCaption.textContent = t('netMode'); });
+      modeSelect = doc.createElement('select');
+      labels.push(() => { modeSelect.setAttribute('aria-label', t('netMode')); });
+      const rollbackOption = doc.createElement('option');
+      rollbackOption.value = 'rollback';
+      labels.push(() => { rollbackOption.textContent = t('netModeRollback'); });
+      const hostOption = doc.createElement('option');
+      hostOption.value = 'host';
+      labels.push(() => { hostOption.textContent = t('netModeHost'); });
+      modeSelect.append(rollbackOption, hostOption);
+      modeSelect.addEventListener('change', () => {
+        if (!modeSelect.disabled) savedMode = modeSelect.value === 'host' ? 'host' : 'rollback';
+      });
+      modeLabel.append(modeCaption, modeSelect);
       entry = doc.createElement('div');
       entry.className = 'menu-online__line';
       const prompt = doc.createElement('span');
@@ -259,7 +285,23 @@ export function createOnlineSection(
       labels.push(() => { roster.setAttribute('aria-label', t('roomRoster')); });
       roster.className = 'menu-online__computers';
       room.append(title, matchNote, roomLink, roster);
-      root.append(createNameField(doc), entry, room, statusLine);
+      root.append(createNameField(doc), modeLabel, entry, room, statusLine);
+      if (!webRtcAvailable) {
+        const notice = doc.createElement('p');
+        const message = doc.createElement('span');
+        const link = doc.createElement('a');
+        link.setAttribute('href', WEB_VERSION_URL);
+        link.addEventListener('click', (event) => {
+          event.preventDefault();
+          void openExternal(WEB_VERSION_URL);
+        });
+        labels.push(() => {
+          message.textContent = t('onlineUnavailable');
+          link.textContent = t('webVersion');
+        });
+        notice.append(message, link);
+        root.append(notice);
+      }
       parent.append(root);
       setError(null);
       labels.forEach((update) => update());
@@ -273,8 +315,8 @@ export function createOnlineSection(
       renderedRoom = undefined;
       render();
     },
-    read() {},
-    write(settings) { return settings; },
+    read(settings) { savedMode = settings.netMode; render(); },
+    write(settings) { return view && selfId !== view.hostId ? settings : { ...settings, netMode: savedMode }; },
     setReadOnly(value) { readOnly = value; render(); },
     setView(value, peerId) {
       view = value;

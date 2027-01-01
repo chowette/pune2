@@ -99,6 +99,9 @@ describe('touch match screen', () => {
     expect(buttons[0].textContent).toBe(before[1]);
     expect(buttons[1].textContent).toBe(before[0]);
     expect(buttons[0].attributes.get('data-held')).toBe('true');
+    state.worms[4].alive = false;
+    screen.update(state);
+    expect(buttons[0].textContent).toBe(before[0]);
     screen.dispose();
   });
 

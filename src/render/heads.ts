@@ -80,12 +80,13 @@ export class Heads {
       mesh.scale.setScalar(worm.headRadius);
       const amount = amounts.get(worm.slot) ?? 0;
       mesh.material.color.set(current.config.slots[worm.slot]?.color ?? '#ffffff').lerp(this.grey, amount);
+      // Hidden through the shared material: it covers the wrap copies and keeps the scene's light count stable.
+      mesh.material.visible = !worm.cleared;
       const light = mesh.getObjectByName('head-light');
       if (light instanceof PointLight) {
         light.color.copy(mesh.material.color);
-        light.intensity = 150 * deathGlow(amount);
+        light.intensity = worm.cleared ? 0 : 150 * deathGlow(amount);
       }
-      mesh.visible = true;
       const offsets = arenaMode === 'wrap-around'
         ? headCopies({ ...position, z: 0 }, worm.headRadius, arenaWidth, arenaHeight) : [];
       const copies = this.copies.get(worm.slot) ?? [];

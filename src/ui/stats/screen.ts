@@ -1,4 +1,5 @@
 import { PICKUP_STYLE } from '../../render/pickup-style';
+import { saveTextFile } from '../../desktop';
 import { formatNumber, t } from '../../i18n';
 import { BONUS_CLASS, BONUS_KINDS } from '../../sim/bonuses/types';
 import type { BonusClass, RoundShot, StatsScreenProps } from '../../stats/types';
@@ -29,16 +30,6 @@ function roundGallery(doc: Document, props: StatsScreenProps, shots: readonly Ro
     gallery.append(figure);
   }
   return gallery;
-}
-
-function downloadJson(doc: Document, filename: string, content: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
-  const link = doc.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  // Some browsers start the download after click() returns.
-  setTimeout(() => URL.revokeObjectURL(url));
 }
 
 /** Mount the standalone screen; lifecycle and input routing belong to its caller. */
@@ -206,7 +197,7 @@ export function createStatsScreen(container: HTMLElement, props: StatsScreenProp
     download.type = 'button';
     download.className = 'stats-screen__download';
     download.textContent = t('downloadReplay');
-    download.addEventListener('click', () => downloadJson(doc, replay.filename, replay.content));
+    download.addEventListener('click', () => { void saveTextFile(replay.filename, replay.content, doc); });
     root.append(download);
   }
   // The gallery follows Continue so that focusing the button does not scroll past the results.

@@ -2,6 +2,7 @@ import type { ReadonlySimState, Vec3 } from '../sim/types';
 import type { BonusOptions, MatchConfig, PlayerSlot } from '../sim/types';
 import type { RenderGlow, RenderLook, RenderPerformance } from '../render/types';
 import type { Language } from '../i18n';
+import type { NetMode } from '../net/protocol';
 import type { LayoutSetting } from './touch/layout';
 
 type MatchOptions = Pick<MatchConfig,
@@ -19,6 +20,7 @@ export interface Settings {
   look: RenderLook;
   layout: LayoutSetting;
   sound: boolean;
+  netMode: NetMode;
   language?: Language;
 }
 

@@ -81,6 +81,8 @@ export function applyEffect(
 
 export function expireEffects(worms: readonly WormState[]): void {
   for (const worm of worms) {
+    // A dead worm stays on the board at the size it died with.
+    if (!worm.alive) continue;
     for (const effect of worm.effects) effect.ticksLeft -= 1;
     worm.effects = worm.effects.filter((effect) => effect.ticksLeft > 0);
     retargetSize(worm);

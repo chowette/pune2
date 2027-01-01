@@ -1,6 +1,6 @@
 {
   "name": "pune2",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -11,6 +11,7 @@
     "dev": "vite",
     "dev:https": "vite --mode https-lan --host 0.0.0.0 --port 5174 --strictPort",
     "build": "vite build",
+    "tauri": "tauri",
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "eslint .",
@@ -18,12 +19,15 @@
     "check": "npm run lint && npm run typecheck && npm test"
   },
   "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-opener": "^2.7.3",
     "qrcode-generator": "^2.0.4",
     "three": "^0.187.0",
     "trystero": "^0.27.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^24.0.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-basic-ssl": "^2.3.0",

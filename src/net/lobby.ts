@@ -2,7 +2,7 @@ import { MAX_LOCAL_PLAYERS, MAX_WORMS, MIN_PLAYERS } from '../sim/constants';
 import type { MatchConfig, PlayerSlot } from '../sim/types';
 import { colorHue, hueColor, hueDistance, MIN_HUE_DISTANCE, snapHue } from '../ui/hue';
 import { MATCH_ALREADY_STARTED, normalizeComputerName, readMatchEpoch, UNNAMED_COMPUTER } from './protocol';
-import type { LobbyLocalPlayer, LobbyView, MatchEpoch, MatchMessage, PeerId, RosterPlayer, RoomCode } from './protocol';
+import type { LobbyLocalPlayer, LobbyView, MatchEpoch, MatchMessage, NetMode, PeerId, RosterPlayer, RoomCode } from './protocol';
 import type { Transport, Unsubscribe } from './transport';
 
 type LocalPlayer = LobbyLocalPlayer;
@@ -43,11 +43,13 @@ function validPlayers(players: readonly LocalPlayer[], allowEmpty = false): bool
  */
 export function createHostLobby(
   transport: Transport, room: RoomCode, config: MatchConfig, callbacks: LobbyCallbacks = {}, computer?: string,
+  initialNetMode: NetMode = 'host',
 ) {
   const hostId = transport.selfId;
   const initial = localPlayers(config.slots);
   if (!room.trim() || !hostId || !validPlayers(initial)) throw new Error('Invalid host players or room.');
   let settings = copy(config);
+  let netMode = initialNetMode;
   let players: RosterPlayer[] = [];
   let epoch: MatchEpoch = 0;
   let started = false;
@@ -132,7 +134,7 @@ export function createHostLobby(
       .filter((peerId) => peerId !== hostId && !players.some((entry) => entry.peerId === peerId))
       .map((peerId) => ({ peerId }));
     const computers = Array.from(members, ([peerId, name]) => ({ peerId, name }));
-    return copy({ room, hostId, players, observers, computers, matchRunning: started, settings: { ...settings, slots } });
+    return copy({ room, hostId, players, observers, computers, matchRunning: started, netMode, settings: { ...settings, slots } });
   }
 
   function publish(): void {
@@ -223,6 +225,12 @@ export function createHostLobby(
     setComputerName(name: string): void {
       if (!closed) rename(hostId, name);
     },
+    setNetMode(mode: NetMode): void {
+      if (started || closed) throw new Error('Lobby is no longer editable.');
+      if (netMode === mode) return;
+      netMode = mode;
+      publish();
+    },
     /** Refresh host slots in place, preserving all retained slot assignments. */
     setSettings(config: MatchConfig): void {
       if (started || closed) throw new Error('Lobby is no longer editable.');
@@ -246,6 +254,7 @@ export function createHostLobby(
       const start: LobbyStart = {
         epoch: ++epoch,
         seed,
+        netMode,
         config: current.settings,
         slots: current.players.map(({ peerId, localSlot, slot }) => ({ peerId, localSlot, slot })),
       };
@@ -332,7 +341,8 @@ export function createClientLobby(
         if (epoch === undefined || epoch <= lastEpoch) return;
         lastEpoch = epoch;
         started = true;
-        callbacks.onStart?.(copy({ epoch, seed: message.seed, config: message.config, slots: message.slots }));
+        callbacks.onStart?.(copy({ epoch, seed: message.seed, config: message.config, slots: message.slots,
+          ...(message.netMode !== undefined && { netMode: message.netMode }) }));
       } else if (message.type === 'abort' && hostId === peerId && readMatchEpoch(message) === lastEpoch) {
         started = false;
         joinedDuringMatch = false;

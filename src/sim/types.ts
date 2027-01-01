@@ -153,6 +153,8 @@ export interface WormState<Point = Vec3> {
     elapsed: number;
   };
   alive: boolean;
+  /** Set when Clear board removes a dead worm's remains, so its head is no longer drawn. */
+  cleared?: boolean;
   stroke: number;
   ticksUntilGap: number;
   gapLengthRemaining: number;
@@ -203,6 +205,16 @@ export type CreateMatch<Point = Vec3> = (config: MatchConfig, seed: number) => S
 /** Advance the owned state in place; events describe only this tick. */
 export type StepMatch<Point = Vec3> = (state: SimState<Point>, inputs: MatchInputs) => readonly SimEvent[];
 export type HashState<Point = Vec3> = (state: ReadonlySimState<Point>) => string;
+
+/** Bounded history of post-step states, including the initial tick. */
+export interface RollbackBuffer<Point = Vec3> {
+  readonly capacity: number;
+  readonly oldestTick: number;
+  /** Save the resulting state after each simulation step. */
+  save(state: SimState<Point>): void;
+  /** Restore in place, discarding newer entries; throws if the tick is unavailable. */
+  restore(state: SimState<Point>, tick: number): void;
+}
 
 type ReadOnlyTree<T> = { readonly [K in keyof T]: ReadOnlyTree<T[K]> };
 export type ReadonlySimState<Point = Vec3> = ReadOnlyTree<SimState<Point>>;

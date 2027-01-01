@@ -51,6 +51,17 @@ describe('bonus effects and pickup core', () => {
     expect(onGlobal).toHaveBeenCalledWith(s, 'clear-board');
   });
 
+  it('keeps the size of a worm that died with a width bonus', () => {
+    const worm = state().worms[0];
+    applyEffect(worm, 'thick', 'stack', TICK_RATE);
+    for (let i = 0; i < TICK_RATE / 2; i += 1) expireEffects([worm]);
+    const { headRadius } = worm;
+    expect(headRadius).toBeGreaterThan(HEAD_RADIUS);
+    worm.alive = false;
+    for (let i = 0; i < TICK_RATE * 2; i += 1) expireEffects([worm]);
+    expect(worm.headRadius).toBe(headRadius);
+  });
+
   it('compounds numeric instances, caps them, expires independently and refreshes the oldest', () => {
     const worm = state().worms[0];
     applyEffect(worm, 'thick', 'stack', 1);

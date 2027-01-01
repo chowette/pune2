@@ -19,5 +19,7 @@ export interface Renderer<Point = Vec3> {
   setGlow(glow: RenderGlow): void;
   setPerformance(performance: RenderPerformance): void;
   setLook(look: RenderLook): void;
+  /** Discard geometry newer than tick, including after same-frame re-simulation. */
+  rollbackTo?(tick: number): void;
   dispose(): void;
 }

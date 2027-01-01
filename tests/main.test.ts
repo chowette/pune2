@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   introDurationMs: vi.fn(() => 2500),
   startLoop: vi.fn(),
   startClientLoop: vi.fn(),
+  startRollbackLoop: vi.fn(),
   connect: vi.fn(),
   stopLoop: vi.fn(),
   setPaused: vi.fn(),
@@ -41,7 +42,9 @@ vi.mock('../src/ui/start-sequence', async (importOriginal) => ({
   createStartSequence: mocks.createSequence,
   introDurationMs: mocks.introDurationMs,
 }));
-vi.mock('../src/loop', () => ({ startLoop: mocks.startLoop, startClientLoop: mocks.startClientLoop }));
+vi.mock('../src/loop', () => ({
+  startLoop: mocks.startLoop, startClientLoop: mocks.startClientLoop, startRollbackLoop: mocks.startRollbackLoop,
+}));
 vi.mock('../src/net/trystero', () => ({ TrysteroTransport: { connect: mocks.connect } }));
 
 class ElementStub extends EventTarget {
@@ -251,7 +254,11 @@ async function boot(store = storage(), href = 'http://localhost/', languages?: s
 beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
+  vi.stubGlobal('RTCPeerConnection', class {});
   mocks.startLoop.mockReturnValue({ stop: mocks.stopLoop, setPaused: mocks.setPaused });
+  mocks.startRollbackLoop.mockImplementation((session: { state: SimState }) => ({
+    stop: mocks.stopLoop, setPaused: mocks.setPaused, restore: vi.fn(), confirmedState: () => session.state,
+  }));
   mocks.connect.mockReset();
   mocks.createSequence.mockReturnValue(mocks.sequence);
   mocks.createCursor.mockReturnValue(mocks.cursor);
@@ -266,6 +273,62 @@ afterEach(() => {
 function touchPointer(element: ElementStub, type: string, id: number, x: number, y: number): void {
   element.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { pointerId: id, clientX: x, clientY: y }));
 }
+
+function chooseHostMode(app: Awaited<ReturnType<typeof boot>>): void {
+  const select = app.element('Online networking');
+  select.value = 'host';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+it('starts rollback by default on the host and publishes the selected mode', async () => {
+  const network = createLoopbackNetwork();
+  const transport = network.connect('host');
+  mocks.connect.mockResolvedValue(transport);
+  const app = await boot();
+  app.element('Room code').value = 'rollback-room';
+  app.button('Create room').click();
+  await vi.waitFor(() => expect(app.button('Leave room').disabled).toBe(false));
+  const guest = createClientLobby(network.connect('guest'), 'rollback-room', defaultSettings().slots);
+  await guest.join();
+  expect(guest.getView()?.netMode).toBe('rollback');
+  app.start();
+  expect(mocks.startRollbackLoop).toHaveBeenCalledOnce();
+  expect(mocks.startLoop).not.toHaveBeenCalled();
+  expect(mocks.startRollbackLoop.mock.calls[0][0]).toBeInstanceOf(
+    (await import('../src/net/rollback-session')).RollbackSession,
+  );
+  guest.leave();
+  app.window.dispatchEvent(new Event('pagehide'));
+}, 20_000); // First test of the file: also pays for loading the whole app.
+
+it('keeps a rollback guest running after its own drop notice and sends quit', async () => {
+  const network = createLoopbackNetwork();
+  const hostTransport = network.connect('host');
+  const host = createHostLobby(hostTransport, 'invite', buildMatchConfig(defaultSettings()), {}, undefined, 'rollback');
+  const guestTransport = network.connect('guest');
+  const received = vi.fn();
+  hostTransport.onMessage(received);
+  mocks.connect.mockResolvedValue(guestTransport);
+  const app = await boot(storage(), 'http://localhost/?room=invite');
+  app.button('Join room').click();
+  await vi.waitFor(() => expect(app.button('Leave room').disabled).toBe(false));
+  const start = host.start(42);
+  await vi.waitFor(() => expect(mocks.startRollbackLoop).toHaveBeenCalledOnce());
+  const pollInput = mocks.startRollbackLoop.mock.calls[0][1] as () => void;
+  expect(() => pollInput()).not.toThrow();
+  hostTransport.send('guest', { type: 'peer-drop', epoch: start.epoch, peerId: 'guest', leaveTick: 0, changes: [] });
+  await vi.waitFor(() => {
+    const session = mocks.startRollbackLoop.mock.calls[0][0] as import('../src/net/rollback-session').RollbackSession;
+    expect(() => session.setInput(start.slots.find(({ peerId }) => peerId === 'guest')!.slot, 0)).toThrow();
+  });
+  expect(() => pollInput()).not.toThrow();
+  hostTransport.send('guest', { type: 'pause', epoch: start.epoch, pauseId: 1, names: ['Host'] });
+  await vi.waitFor(() => expect(app.element('Paused').hidden).toBe(false));
+  app.button('Quit to menu').click();
+  await vi.waitFor(() => expect(received).toHaveBeenCalledWith('guest', { type: 'match-quit', epoch: start.epoch }));
+  host.leave();
+  app.window.dispatchEvent(new Event('pagehide'));
+});
 
 it('rotates touch seats and a visible pause on orientation events without a resize', async () => {
   const app = await boot(storage(), 'http://localhost/?layout=phone');
@@ -343,6 +406,7 @@ it('passes touch bits through host setInput into authoritative online ticks', as
   watcher.onMessage(messages);
   mocks.connect.mockResolvedValue(transport);
   const app = await boot(storage(), 'http://localhost/?layout=phone');
+  chooseHostMode(app);
   app.button('Create room').click();
   await vi.waitFor(() => expect(app.button('Leave room').disabled).toBe(false));
   app.start();
@@ -777,6 +841,7 @@ it('pauses the host loop for everyone and counts down before resuming', async ()
   const transport = network.connect('host');
   mocks.connect.mockResolvedValue(transport);
   const app = await boot();
+  chooseHostMode(app);
   app.element('Activate player 2').click();
   app.button('Create room').click();
   await vi.waitFor(() => expect(app.button('Leave room').disabled).toBe(false));
@@ -867,6 +932,7 @@ it('keeps the host room and roster after a match, starts a rematch, and keeps th
   const close = vi.spyOn(transport, 'close');
   mocks.connect.mockResolvedValue(transport);
   const app = await boot();
+  chooseHostMode(app);
   app.element('Activate player 2').click();
   app.button('Create room').click();
   await vi.waitFor(() => expect(app.button('Leave room').disabled).toBe(false));
@@ -1781,6 +1847,7 @@ it('counts roster players, not joined machines, for host Start and supports a ho
   const network = createLoopbackNetwork();
   mocks.connect.mockImplementation(async () => network.connect('host'));
   const app = await boot();
+  chooseHostMode(app);
   app.element('Activate player 2').click();
   app.element('Room code').value = 'room';
   app.button('Create room').click();
@@ -1973,6 +2040,27 @@ it('explains the missing phone room on an insecure origin', async () => {
   expect(app.document.app.find((element) => element.textContent === 'Phone controllers need HTTPS (or localhost)'))
     .toBeDefined();
   expect(app.document.app.find((element) => element.textContent === 'Waiting for a controller room.')).toBeUndefined();
+  expect(mocks.connect).not.toHaveBeenCalled();
+  app.window.dispatchEvent(new Event('pagehide'));
+});
+
+it('does not open online or phone rooms when WebRTC is absent', async () => {
+  vi.stubGlobal('RTCPeerConnection', undefined);
+  vi.stubGlobal('isSecureContext', true);
+  const store = storage();
+  const settings = defaultSettings();
+  settings.slots[0] = { ...settings.slots[0], binding: { kind: 'phone' } };
+  saveSettings(settings, store);
+  const app = await boot(store, 'https://example.test/?room=invite');
+  expect(app.button('Create room').disabled).toBe(true);
+  expect(app.button('Join room').disabled).toBe(true);
+  expect(app.button('Join room invite').disabled).toBe(true);
+  expect(app.button('Watch instead').disabled).toBe(true);
+  expect(app.document.app.find((element) => element.textContent
+    === 'Phone controllers are unavailable because WebRTC is not supported.')).toBeDefined();
+  app.element('Use phone for player 2').click();
+  app.element('Activate player 1').click();
+  app.element('Activate player 1').click();
   expect(mocks.connect).not.toHaveBeenCalled();
   app.window.dispatchEvent(new Event('pagehide'));
 });

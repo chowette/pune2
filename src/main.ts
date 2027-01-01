@@ -7,13 +7,14 @@ import { KeyboardInput } from './input/keyboard';
 import { PhoneInput } from './input/phone';
 import { TouchInput } from './input/touch';
 import type { InputSource, TickInput } from './input/types';
-import { startClientLoop, startLoop } from './loop';
+import { startClientLoop, startLoop, startRollbackLoop } from './loop';
 import { ClientSession } from './net/client-session';
 import { GUEST_RESUME_GRACE_MS, HostSession, RESUME_COUNTDOWN_MS } from './net/host-session';
 import { createClientLobby, createHostLobby } from './net/lobby';
 import type { LobbyStart } from './net/lobby';
-import { generatePhoneRoomCode, MATCH_ALREADY_STARTED } from './net/protocol';
+import { generatePhoneRoomCode, MATCH_ALREADY_STARTED, readMatchEpoch } from './net/protocol';
 import type { LobbyView } from './net/protocol';
+import { RollbackSession } from './net/rollback-session';
 import type { Transport } from './net/transport';
 import { TrysteroTransport } from './net/trystero';
 import { createRenderer } from './render';
@@ -106,7 +107,10 @@ async function main(): Promise<void> {
   // Forward window key events to the binding section's capture target.
   const captureSource = new EventTarget();
   const gamepadCapture = new GamepadInput([]);
-  const bindingsSection = createBindingsSection(captureSource, gamepadCapture, undefined, !!globalThis.isSecureContext);
+  const webRtcAvailable = typeof globalThis.RTCPeerConnection === 'function';
+  const bindingsSection = createBindingsSection(
+    captureSource, gamepadCapture, undefined, !!globalThis.isSecureContext, webRtcAvailable,
+  );
   const bonusesSection = createBonusesSection();
   const padNavigator = createPadNavigator();
   let menuFrame: number | undefined;
@@ -168,7 +172,7 @@ async function main(): Promise<void> {
       return assigned ? { ...player, color: assigned.player.color } : player;
     });
     bindingsSection.setActiveSlots(phoneSlots.map((player) => player.active));
-    if (!phoneSlots.some((player) => player.active && player.binding.kind === 'phone')) {
+    if (!webRtcAvailable || !phoneSlots.some((player) => player.active && player.binding.kind === 'phone')) {
       closePhoneRoom();
     } else if (phoneRoom) {
       phoneRoom.input?.setSlots(phoneSlots);
@@ -283,6 +287,7 @@ async function main(): Promise<void> {
     const settings = match ? next : menu.setLayout(currentLayout);
     applySettings(settings);
     if (room?.mode === 'host' && !match) {
+      room.lobby.setNetMode(settings.netMode);
       // A draft can have no local players, invalid fields, or be over the
       // room cap. The shell disables Start until it is valid again.
       const remoteCount = view?.players.filter(({ peerId }) => peerId !== room?.transport.selfId).length ?? 0;
@@ -503,6 +508,7 @@ async function main(): Promise<void> {
     let getState = () => state;
     let hostSession: HostSession | undefined;
     let clientSession: ClientSession | undefined;
+    let rollbackSession: RollbackSession | undefined;
     let pauseState: 'running' | 'paused' | 'countdown' = 'running';
     let observerMenu = false;
     let countdownTimer: ReturnType<typeof setTimeout> | undefined;
@@ -532,14 +538,18 @@ async function main(): Promise<void> {
     }
     function resume(): void {
       if (pauseState !== 'paused') return;
-      if (hostSession) hostSession.resume();
+      if (rollbackSession) {
+        if (online?.room.mode === 'host') rollbackSession.resume();
+        else rollbackSession.requestResume();
+      } else if (hostSession) hostSession.resume();
       else if (clientSession) clientSession.requestResume();
       else showCountdown(RESUME_COUNTDOWN_MS, true);
     }
     function quit(): void {
       if (online?.room.mode === 'client') {
         // A guest stays in the room: its worms go straight and card edits wait for the next match (D45).
-        owned?.forEach(({ slot }) => clientSession?.setInput(slot, 0));
+        if (rollbackSession) rollbackSession.quit();
+        else owned?.forEach(({ slot }) => clientSession?.setInput(slot, 0));
         joinAfterMatch = true;
         returnToMenu(undefined, false);
         // The overlay can outlast the match, so the room may already be open again.
@@ -555,7 +565,47 @@ async function main(): Promise<void> {
         onResume: resume, onQuit: quit, onDismiss: () => match?.togglePause(),
       }, observing, { rotation: touchScreen.pauseRotation })
       : createPause(stage, { onResume: resume, onQuit: quit }, observing);
-    if (online?.room.mode === 'client' && view) {
+    if (online && view && online.start.netMode === 'rollback') {
+      let dropped = false;
+      const unsubscribeDrop = online.room.transport.onMessage((peer, message) => {
+        if (peer !== view?.hostId || readMatchEpoch(message) !== online.start.epoch) return;
+        if (message.type === 'peer-drop' && message.peerId === online.room.transport.selfId) dropped = true;
+        if (message.type === 'snapshot' && message.dropped?.some(({ peerId }) => peerId === online.room.transport.selfId)) {
+          dropped = true;
+        }
+      });
+      const session = new RollbackSession({
+        epoch: online.start.epoch, state, transport: online.room.transport, slots: online.start.slots,
+        codec: snapshot, hostId: view.hostId,
+        onSnapshot(next) { loop.restore(next); },
+        onPause(names) { showPause(names, online.room.mode === 'client' ? GUEST_RESUME_GRACE_MS : 0); },
+        onResume(duration) { showCountdown(duration, false); },
+        onContinue: continuePlay,
+      });
+      rollbackSession = session;
+      const loop = startRollbackLoop(session, () => {
+        if (dropped || observing) return;
+        const inputs = input.read();
+        owned?.forEach(({ slot, localSlot }) => session.setInput(slot, inputs[localSlot] ?? 0));
+      }, renderer, hud, audio, finish, {
+        overlay: sequence, recorder,
+        onConfirmed(tick, confirmed) {
+          phoneFeedback(tick.events);
+          replayLog?.recordConfirmed(tick);
+          if (autoSaveReplay && replayLog && tick.events.some((event) => event.type === 'death')) {
+            saveToDevServer(replayLog.name, replayLog.serialize(confirmed));
+          }
+        },
+        onRoundEnd(confirmed, events) {
+          const endEvents = events.filter((event) => event.type === 'round-end');
+          roundShots.renderer.render(confirmed, confirmed, 1, endEvents);
+          renderer.rollbackTo?.(confirmed.tick);
+        },
+      });
+      getState = () => loop.confirmedState();
+      stopLoop = () => { loop.stop(); session.dispose(); unsubscribeDrop(); };
+      setLoopPaused = loop.setPaused;
+    } else if (online?.room.mode === 'client' && view) {
       const session = new ClientSession({
         epoch: online.start.epoch,
         state, transport: online.room.transport, slots: online.start.slots, codec: snapshot, hostId: view.hostId,
@@ -635,7 +685,8 @@ async function main(): Promise<void> {
           resume();
         } else {
           const names = pauseNames();
-          if (hostSession) hostSession.pause(names);
+          if (rollbackSession) rollbackSession.pause(names);
+          else if (hostSession) hostSession.pause(names);
           else showPause(names);
         }
       },
@@ -682,7 +733,7 @@ async function main(): Promise<void> {
               startMatch(start.config, start.seed, { room, start });
             }
           },
-        }, computerName);
+        }, computerName, menu.getSettings().netMode);
         room = { mode: 'host', transport, lobby };
         updateRoom(lobby.getView());
       } catch (error) {
@@ -698,13 +749,14 @@ async function main(): Promise<void> {
       saveComputerName(name);
       room?.lobby.setComputerName(name);
     },
-  }, window.location.href, computerName);
+  }, window.location.href, computerName, webRtcAvailable);
   const menu = createMenuShell(menuRoot, {
     sections: [bindingsSection, bonusesSection],
     onlineSection,
     onStart(config) {
       const seed = Date.now() >>> 0;
       if (room?.mode === 'host') {
+        room.lobby.setNetMode(menu.getSettings().netMode);
         room.lobby.setSettings(config);
         room.lobby.start(seed);
       } else if (!room) startMatch(config, seed);

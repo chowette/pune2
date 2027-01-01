@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLanguage } from '../../src/i18n';
+import { WEB_VERSION_URL } from '../../src/desktop';
 import { buildControllerUrl, buildRoomUrl } from '../../src/net/protocol';
 import type { LobbyView } from '../../src/net/protocol';
 import { createOnlineSection } from '../../src/ui/menu/online';
@@ -8,6 +9,12 @@ import { buildMatchConfig } from '../../src/ui/menu/shell';
 import { defaultSettings } from '../../src/ui/settings';
 
 const qrPayloads = vi.hoisted(() => [] as string[]);
+const desktop = vi.hoisted(() => ({
+  isTauri: vi.fn(() => false), openExternal: vi.fn(async (url: string) => { void url; }),
+}));
+vi.mock('../../src/desktop', () => ({
+  ...desktop, WEB_VERSION_URL: 'https://chowette.github.io/pune2/',
+}));
 vi.mock('qrcode-generator', () => ({
   default: () => ({
     addData: (value: string) => { qrPayloads.push(value); },
@@ -70,12 +77,12 @@ function find(root: ElementStub, predicate: (element: ElementStub) => boolean): 
 
 const page = 'https://example.test/pune/index.html?room=ABC%201#fragment';
 
-function setup(url = page) {
+function setup(url = page, webRtcAvailable = true) {
   const actions = {
     create: vi.fn(async () => {}), join: vi.fn(async (room: string) => { void room; }),
     watch: vi.fn(async (room: string) => { void room; }), leave: vi.fn(), setComputerName: vi.fn(),
   };
-  const section = createOnlineSection(actions, url, 'Dizzy Worm');
+  const section = createOnlineSection(actions, url, 'Dizzy Worm', webRtcAvailable);
   const root = new DocumentStub().createElement('div');
   section.mountInvite!(root as unknown as HTMLElement);
   section.mount(root as unknown as HTMLElement);
@@ -98,10 +105,34 @@ function lobby(): LobbyView {
   };
 }
 
-beforeEach(() => { qrPayloads.length = 0; });
+beforeEach(() => { qrPayloads.length = 0; desktop.isTauri.mockReset().mockReturnValue(false); desktop.openExternal.mockClear(); });
 afterEach(() => setLanguage('en'));
 
 describe('online room section', () => {
+  it('disables every entry action and translates the external web link without WebRTC', async () => {
+    const app = setup(page, false);
+    for (const label of ['Create room', 'Join room', 'Join room ABC 1', 'Watch instead']) {
+      const button = app.button(label);
+      expect(button.disabled).toBe(true);
+      button.click();
+      button.dispatch(new Event('click'));
+    }
+    expect(app.actions.create).not.toHaveBeenCalled();
+    expect(app.actions.join).not.toHaveBeenCalled();
+    expect(app.actions.watch).not.toHaveBeenCalled();
+    const link = find(app.root, (item) => item.tag === 'a');
+    expect(link.attributes.get('href')).toBe(WEB_VERSION_URL);
+    expect(link.textContent).toBe('web version');
+    const click = new Event('click', { cancelable: true });
+    link.dispatch(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(desktop.openExternal).toHaveBeenCalledExactlyOnceWith(WEB_VERSION_URL);
+    setLanguage('fr');
+    app.section.relabel!();
+    expect(link.textContent).toBe('version web');
+    expect(elements(app.root).some((item) => item.textContent.includes('WebRTC n’est pas pris en charge'))).toBe(true);
+  });
+
   it('translates a host refusal and unnamed roster on a live language switch', async () => {
     const app = setup();
     app.actions.join.mockRejectedValueOnce(new Error('Match already started.'));
@@ -185,11 +216,37 @@ describe('online room section', () => {
     const status = find(app.root, (element) => element.attributes.get('role') === 'status');
     expect(status.textContent).toBe('Offline');
     const section = find(app.root, (element) => element.attributes.get('aria-label') === 'Online room');
-    expect(section.children[1].children).toEqual([
+    expect(section.children[2].children).toEqual([
       find(section, (element) => element.textContent === 'Friends elsewhere?'),
       app.button('Create room'), app.input, app.button('Join room'),
     ]);
     expect(app.actions.join).not.toHaveBeenCalled();
+  });
+
+  it.each(['rollback', 'host'] as const)('shows %s from the host without overwriting the guest preference', (mode) => {
+    const app = setup();
+    const local = { ...defaultSettings(), netMode: mode === 'host' ? 'rollback' as const : 'host' as const };
+    app.section.read(local);
+    const select = find(app.root, (element) => element.attributes.get('aria-label') === 'Online networking');
+    app.section.setView({ ...lobby(), netMode: mode }, 'remote');
+    expect(select.value).toBe(mode);
+    expect(select.disabled).toBe(true);
+    expect(app.section.write(local).netMode).toBe(local.netMode);
+    app.section.setView(null);
+    expect(select.disabled).toBe(false);
+    expect(select.value).toBe(local.netMode);
+    select.value = mode;
+    select.dispatch(new Event('change'));
+    expect(app.section.write(local).netMode).toBe(mode);
+    app.section.setView({ ...lobby(), netMode: mode }, 'host');
+    expect(select.disabled).toBe(false);
+  });
+
+  it('displays an older host as host-authoritative', () => {
+    const app = setup();
+    app.section.read(defaultSettings());
+    app.section.setView(lobby(), 'remote');
+    expect(find(app.root, (element) => element.attributes.get('aria-label') === 'Online networking').value).toBe('host');
   });
 
   it.each([
@@ -212,6 +269,15 @@ describe('online room section', () => {
     expect(qrPayloads.at(-1)).toBe(url);
     expect(find(app.root, (element) => element.tag === 'a').attributes.get('href')).toBe(url);
     expect(find(app.root, (element) => element.tag === 'img').attributes.get('src')).toMatch(/^data:image/);
+  });
+
+  it('uses the public web base for desktop room links and QR payloads', () => {
+    desktop.isTauri.mockReturnValue(true);
+    const app = setup('tauri://localhost/?room=ABC%201');
+    app.section.setView(lobby());
+    const url = buildRoomUrl(WEB_VERSION_URL, 'ABC 1');
+    expect(qrPayloads.at(-1)).toBe(url);
+    expect(find(app.root, (element) => element.tag === 'a').attributes.get('href')).toBe(url);
   });
 
   it('groups players by computer in join order, sorts slots, and renders names as text', () => {

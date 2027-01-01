@@ -1,4 +1,5 @@
 import qrcode from 'qrcode-generator';
+import { isTauri, openExternal } from '../../desktop';
 import { t } from '../../i18n';
 import { buildControllerUrl } from '../../net/protocol';
 import type { ControllerView } from '../../net/protocol';
@@ -17,6 +18,12 @@ export function createQrLink(doc: Document, url: string, label: string): HTMLEle
   const link = doc.createElement('a');
   link.setAttribute('href', url);
   link.textContent = url;
+  link.addEventListener('click', (event) => {
+    if (isTauri()) {
+      event.preventDefault();
+      void openExternal(url);
+    }
+  });
   container.append(image, link);
   return container;
 }

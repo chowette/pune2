@@ -1,4 +1,4 @@
-import { CircleGeometry, Mesh, Scene } from 'three/webgpu';
+import { CircleGeometry, Mesh, MeshBasicMaterial, PointLight, Scene } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { createFixture } from '../../dev/fixtures';
 import { Heads } from '../../src/render/heads';
@@ -21,6 +21,29 @@ describe('Heads', () => {
     const head = scene.children[0] as Mesh<CircleGeometry>;
     expect(head.geometry.parameters.segments).toBe(48);
     expect(head.scale.x).toBe(dead.headRadius);
+    heads.dispose();
+  });
+
+  it('stops drawing a cleared dead head, its wrap copies and its light until the worm is alive again', () => {
+    const scene = new Scene();
+    const heads = new Heads(scene);
+    const fixture = createFixture();
+    const worm = { ...fixture.worms[0], position: { x: 0, y: 0, z: 0 }, alive: false, cleared: true };
+    const state = { ...fixture, config: { ...fixture.config, arenaMode: 'wrap-around' as const }, worms: [worm] };
+
+    heads.update(state, state, 1);
+
+    const meshes = scene.children as Mesh<CircleGeometry, MeshBasicMaterial>[];
+    expect(meshes).toHaveLength(4);
+    expect(meshes.every((mesh) => !mesh.material.visible)).toBe(true);
+    const light = scene.getObjectByName('head-light') as PointLight;
+    expect(light.intensity).toBe(0);
+
+    // A rollback can undo both the death and the clear.
+    const rolledBack = { ...state, worms: [{ ...worm, alive: true, cleared: undefined }] };
+    heads.update(rolledBack, rolledBack, 1);
+    expect(meshes.every((mesh) => mesh.material.visible)).toBe(true);
+    expect(light.intensity).toBe(150);
     heads.dispose();
   });
 

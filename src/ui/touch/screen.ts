@@ -251,7 +251,7 @@ export function createTouchScreen(host: HTMLElement, stage: HTMLElement, options
       buttonElements.forEach((elements, index) => {
         const seat = geometry.seats[index];
         const worm = state.worms.find((item) => item.slot === options.slots[index]);
-        const inverted = worm ? modifiers(worm as WormState).inverted : false;
+        const inverted = worm?.alive ? modifiers(worm as WormState).inverted : false;
         const bits = options.held?.(index) ?? 0;
         for (const [side, mask, other] of [['left', 1, 'right'], ['right', 2, 'left']] as const) {
           const element = elements[side];

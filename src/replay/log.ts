@@ -1,4 +1,5 @@
 import { hashState } from '../sim/hash';
+import type { ConfirmedTick } from '../net/rollback-types';
 import type { ReadonlySimState, SimEvent, TickInput } from '../sim/types';
 
 /** Bump when the file layout changes; the sim version it was recorded with is not tracked yet. */
@@ -10,6 +11,17 @@ export function createReplayLog(seed: number) {
   const changes: { tick: number; slot: number; input: TickInput }[] = [];
   const deaths: (SimEvent & { round: number })[] = [];
   const held = new Map<number, TickInput>();
+
+  function recordInputs(tick: number, round: number, inputs: readonly TickInput[], events: readonly SimEvent[]): void {
+    inputs.forEach((input, slot) => {
+      if ((held.get(slot) ?? 0) === input) return;
+      held.set(slot, input);
+      changes.push({ tick, slot, input });
+    });
+    for (const event of events) {
+      if (event.type === 'death') deaths.push({ ...event, round });
+    }
+  }
 
   return {
     name,
@@ -30,6 +42,10 @@ export function createReplayLog(seed: number) {
       for (const event of events) {
         if (event.type === 'death') deaths.push({ ...event, round: state.round });
       }
+    },
+    /** Record the finalized inputs and events, never the predicted state. */
+    recordConfirmed({ tick, round, inputs, events }: ConfirmedTick): void {
+      recordInputs(tick, round, inputs, events);
     },
   };
 }

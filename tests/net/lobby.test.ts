@@ -33,6 +33,34 @@ describe('host-authoritative lobby over loopback', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  it.each(['rollback', 'host'] as const)('publishes %s to guests and late observers, including rematches', async (mode) => {
+    const network = createLoopbackNetwork();
+    const host = createHostLobby(network.connect('host'), 'r', config(slots([0])), {}, undefined, mode);
+    const onStart = vi.fn();
+    const guest = createClientLobby(network.connect('guest'), 'r', slots([0]), { onStart });
+    const joined = guest.join();
+    await deliver();
+    await joined;
+    expect(guest.getView()?.netMode).toBe(mode);
+    const start = host.start(42);
+    await deliver();
+    expect(start.netMode).toBe(mode);
+    expect(onStart).toHaveBeenLastCalledWith(expect.objectContaining({ netMode: mode }));
+    const lateStart = vi.fn();
+    const observer = createClientLobby(network.connect('observer'), 'r', slots([]), { onStart: lateStart });
+    const watching = observer.join();
+    await deliver();
+    await watching;
+    expect(lateStart).toHaveBeenCalledWith(expect.objectContaining({ netMode: mode }));
+    host.endMatch();
+    host.setNetMode(mode === 'host' ? 'rollback' : 'host');
+    await deliver();
+    expect(guest.getView()?.netMode).toBe(mode === 'host' ? 'rollback' : 'host');
+    guest.leave();
+    observer.leave();
+    host.leave();
+  });
+
   it('publishes host, guest and mid-match observer renames in join order without changing slots', async () => {
     const network = createLoopbackNetwork();
     const onView = vi.fn();

@@ -116,6 +116,9 @@ export async function createRenderer(canvas: HTMLCanvasElement): Promise<Rendere
 
   return {
     render,
+    rollbackTo(tick) {
+      trails?.rollbackTo(tick);
+    },
     setGlow(nextGlow) {
       look.setGlow(nextGlow);
     },

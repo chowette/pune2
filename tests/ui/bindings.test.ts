@@ -1,9 +1,18 @@
 import { readFileSync } from 'node:fs';
+import qrcode from 'qrcode-generator';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GamepadInput } from '../../src/input/gamepad';
+import { WEB_VERSION_URL } from '../../src/desktop';
+import { setLanguage } from '../../src/i18n';
 import { KeyboardInput } from '../../src/input/keyboard';
+import { buildControllerUrl } from '../../src/net/protocol';
 import { createBindingsSection } from '../../src/ui/menu/bindings';
 import { defaultSettings, loadSettings, saveSettings } from '../../src/ui/settings';
+
+const desktop = vi.hoisted(() => ({ isTauri: vi.fn(() => false) }));
+vi.mock('../../src/desktop', () => ({
+  ...desktop, openExternal: vi.fn(), WEB_VERSION_URL: 'https://chowette.github.io/pune2/',
+}));
 
 class ElementStub extends EventTarget {
   readonly children: ElementStub[] = [];
@@ -53,7 +62,7 @@ class ElementStub extends EventTarget {
   focus(): void { this.ownerDocument.activeElement = this; }
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); desktop.isTauri.mockReset().mockReturnValue(false); setLanguage('en'); });
 
 function animationFrames() {
   let next = 0;
@@ -196,6 +205,42 @@ describe('key bindings section', () => {
     expect(elements(cards[0], 'div').some((item) => item.textContent === message)).toBe(false);
     expect(elements(cards[1], 'a')).toHaveLength(0);
     expect(elements(cards[1], 'img')).toHaveLength(0);
+  });
+
+  it('shows a localized WebRTC notice instead of phone pairing, even in a secure context', () => {
+    const doc = new DocumentStub();
+    const cards = Array.from({ length: 6 }, () => doc.createElement('div'));
+    const section = createBindingsSection(new EventTarget(), undefined, 'https://example.test/', true, false);
+    section.mountCards!(cards as unknown as HTMLElement[], doc.createElement('p') as unknown as HTMLElement);
+    section.read(defaultSettings());
+    elements(cards[1], 'button')
+      .find((item) => item.attributes.get('aria-label') === 'Use phone for player 2')!.click();
+    section.setController(1, { room: 'room', slot: 1, color: '#fff', connected: false });
+    expect(elements(cards[1], 'div').some((item) => item.textContent
+      === 'Phone controllers are unavailable because WebRTC is not supported.')).toBe(true);
+    expect(elements(cards[1], 'a')).toHaveLength(0);
+    setLanguage('fr');
+    section.relabel!();
+    expect(elements(cards[1], 'div').some((item) => item.textContent
+      === 'Les manettes téléphone sont indisponibles car WebRTC n’est pas pris en charge.')).toBe(true);
+  });
+
+  it('uses the public web base for the desktop phone link and QR', () => {
+    desktop.isTauri.mockReturnValue(true);
+    const doc = new DocumentStub();
+    const cards = Array.from({ length: 6 }, () => doc.createElement('div'));
+    const section = createBindingsSection(new EventTarget(), undefined, 'tauri://localhost/', true);
+    section.mountCards!(cards as unknown as HTMLElement[], doc.createElement('p') as unknown as HTMLElement);
+    section.read(defaultSettings());
+    elements(cards[1], 'button')
+      .find((item) => item.attributes.get('aria-label') === 'Use phone for player 2')!.click();
+    section.setController(1, { room: 'desktop room', slot: 1, color: '#fff', connected: false });
+    const url = buildControllerUrl(WEB_VERSION_URL, 'desktop room', 1);
+    expect(elements(cards[1], 'a')[0].attributes.get('href')).toBe(url);
+    const qr = qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    expect(elements(cards[1], 'img')[0].attributes.get('src')).toBe(qr.createDataURL(3, 12));
   });
 
   it('labels keys from the keyboard layout while still storing physical codes', async () => {

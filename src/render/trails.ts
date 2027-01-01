@@ -43,6 +43,7 @@ export class Trails {
   private round = -1;
   private tick = -1;
   private clearedBeforeTick = -1;
+  private rollbackTick: number | undefined;
   private readonly flashes = new Map<number, number>();
   private readonly grey = new Color(DEAD_GREY);
   private amounts = new Map<number, number>();
@@ -55,10 +56,27 @@ export class Trails {
     this.fadeGroup.name = 'cleared-trails';
   }
 
+  /** Forget predicted geometry, including when re-simulation catches up in one frame. */
+  rollbackTo(tick: number): void {
+    // Keep observed clear marks until update sees the corrected state. The target tick
+    // alone does not tell us which Clears re-simulation will cross in the same frame.
+    this.rollbackTick = Math.min(this.rollbackTick ?? tick, tick);
+    this.resetGeometry(false);
+  }
+
   update(state: ReadonlySimState, alpha = 1, previous = state): void {
     this.amounts = this.fade.update(state);
+    const rollbackTick = this.rollbackTick;
     if (state.round !== this.round) this.clearMarks.length = 0;
-    if (state.clearedBeforeTick !== this.clearedBeforeTick || state.round !== this.round) {
+    if (state.clearedBeforeTick !== this.clearedBeforeTick || state.round !== this.round || rollbackTick !== undefined) {
+      const newest = this.clearMarks.at(-1);
+      // A Clear on the target tick marks the next tick. A newer mark that
+      // changed must not become the lower bound of the corrected fade.
+      if (rollbackTick !== undefined && newest !== undefined &&
+          newest > rollbackTick + 1 && newest !== state.clearedBeforeTick) {
+        this.clearMarks.pop();
+      }
+      // Discard the restored mark and anything newer before recording the corrected mark.
       while (this.clearMarks.length && this.clearMarks.at(-1)! >= state.clearedBeforeTick) {
         this.clearMarks.pop();
       }
@@ -66,8 +84,9 @@ export class Trails {
     }
     if (state.round !== this.round || state.tick < this.tick ||
         state.trails.length < this.seenTrails || state.clearedBeforeTick !== this.clearedBeforeTick) {
-      this.resetGeometry();
+      this.resetGeometry(rollbackTick === undefined);
     }
+    this.rollbackTick = undefined;
     this.round = state.round;
     this.tick = state.tick;
     this.clearedBeforeTick = state.clearedBeforeTick;
@@ -319,11 +338,11 @@ export class Trails {
     batches.clear();
   }
 
-  private resetGeometry(): void {
+  private resetGeometry(clearFlashes = true): void {
     this.releaseBatches(this.batches);
     this.releaseBatches(this.fading);
     this.fadeGroup.removeFromParent();
-    this.flashes.clear();
+    if (clearFlashes) this.flashes.clear();
     this.committedPrefix = 0;
     this.seenTrails = 0;
   }
@@ -331,6 +350,7 @@ export class Trails {
   reset(): void {
     this.resetGeometry();
     this.clearMarks.length = 0;
+    this.rollbackTick = undefined;
     this.round = this.tick = this.clearedBeforeTick = -1;
   }
 

@@ -1,12 +1,98 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createFixture } from '../dev/fixtures';
-import { MATCH_END_HOLD_MS, startClientLoop, startLoop } from '../src/loop';
+import { MATCH_END_HOLD_MS, startClientLoop, startLoop, startRollbackLoop } from '../src/loop';
+import type { RollbackSession, RollbackUpdate } from '../src/net/rollback-types';
 import type { Renderer } from '../src/render/types';
 import { createMatch, hashState, stepMatch } from '../src/sim';
+import * as snapshot from '../src/sim/snapshot';
 import { TICK_RATE } from '../src/sim/constants';
 import { createStatsRecorder } from '../src/stats/recorder';
 
 afterEach(() => vi.unstubAllGlobals());
+
+it('presents prediction but delivers only confirmed effects, and recovers a false match end', () => {
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => { frames.push(frame); return frames.length; });
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+  let frame = 0;
+  const run = (time: number) => frames[frame++](time);
+  const initial = createMatch(createFixture().config, 42);
+  let predicted = snapshot.decode(snapshot.encode(initial));
+  const reference = snapshot.decode(snapshot.encode(initial));
+  const actual = stepMatch(reference, [0, 0]);
+  const death = { type: 'death' as const, tick: 1, worm: 0, cause: { kind: 'wall' as const } };
+  const falseEnd = { type: 'match-end' as const, tick: 1, winner: 0 };
+  let correction = false;
+  let terminal = false;
+  const session: RollbackSession = {
+    get state() { return predicted; },
+    setInput: vi.fn(),
+    step: vi.fn((): RollbackUpdate => {
+      if (predicted.tick === 0) {
+        predicted.tick = 1;
+        predicted.phase = 'match-end';
+      }
+      return { confirmed: [] };
+    }),
+    poll: vi.fn((): RollbackUpdate => {
+      if (correction) {
+        correction = false;
+        predicted = snapshot.decode(snapshot.encode(reference));
+        return { rollbackTick: 0, confirmed: [{ tick: 1, round: reference.round, inputs: [0, 0], events: actual }] };
+      }
+      if (terminal) {
+        terminal = false;
+        return { confirmed: [{ tick: 2, round: reference.round, inputs: [0, 0],
+          events: [{ type: 'round-end', tick: 2, survivor: 1 }, { type: 'match-end', tick: 2, winner: 1 }] }] };
+      }
+      return { confirmed: [] };
+    }),
+    pause: vi.fn(), resume: vi.fn(), requestResume: vi.fn(), quit: vi.fn(), dispose: vi.fn(),
+  };
+  const renderer = { render: vi.fn(), rollbackTo: vi.fn(), setLook: vi.fn(), setGlow: vi.fn(),
+    setPerformance: vi.fn(), dispose: vi.fn() };
+  const hud = { update: vi.fn(), dispose: vi.fn() };
+  const audio = { play: vi.fn() };
+  const recorder = createStatsRecorder([0, 1]);
+  const record = vi.spyOn(recorder, 'record');
+  const restore = vi.spyOn(recorder, 'restore');
+  const onConfirmed = vi.fn();
+  const onRoundEnd = vi.fn();
+  const onEnd = vi.fn();
+  const input = vi.fn();
+  const loop = startRollbackLoop(session, input, renderer, hud, audio, onEnd,
+    { overlay: { update: vi.fn(), dispose: vi.fn() }, recorder, onConfirmed, onRoundEnd });
+  run(0);
+  run(20);
+  expect(predicted.phase).toBe('match-end');
+  expect(hud.update).toHaveBeenLastCalledWith(predicted);
+  expect(audio.play).not.toHaveBeenCalled();
+  expect(record).not.toHaveBeenCalled();
+  expect(onConfirmed).not.toHaveBeenCalled();
+  expect(onRoundEnd).not.toHaveBeenCalled();
+  expect(renderer.render.mock.calls.flatMap((call) => call[3])).not.toContainEqual(death);
+  expect(renderer.render.mock.calls.flatMap((call) => call[3])).not.toContainEqual(falseEnd);
+  run(3020);
+  expect(onEnd).not.toHaveBeenCalled();
+  expect(session.poll).toHaveBeenCalledTimes(3);
+  correction = true;
+  run(3040);
+  expect(renderer.rollbackTo).toHaveBeenCalledWith(0);
+  expect(audio.play).toHaveBeenCalledOnce();
+  expect(record).toHaveBeenCalledOnce();
+  expect(onConfirmed).toHaveBeenCalledOnce();
+  expect(onRoundEnd).not.toHaveBeenCalled();
+  expect(session.step).toHaveBeenCalled();
+  expect(loop.confirmedState().tick).toBe(1);
+  loop.restore(reference);
+  expect(restore).toHaveBeenCalledWith(expect.objectContaining({ tick: 1 }));
+  terminal = true;
+  run(3060);
+  expect(onRoundEnd).toHaveBeenCalledOnce();
+  run(3060 + MATCH_END_HOLD_MS);
+  expect(onEnd).toHaveBeenCalledExactlyOnceWith(1);
+  loop.stop();
+});
 
 function startTestClientLoop() {
   const frames: FrameRequestCallback[] = [];

@@ -23,6 +23,20 @@ function memoryStorage(): Storage {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('settings', () => {
+  it('defaults missing or invalid net mode to rollback and preserves both choices', () => {
+    const storage = memoryStorage();
+    expect(defaultSettings().netMode).toBe('rollback');
+    expect(loadSettings(storage).netMode).toBe('rollback');
+    for (const netMode of [undefined, null, '', 'invalid', 1, false]) {
+      storage.setItem(SETTINGS_KEY, JSON.stringify({ netMode, sound: false }));
+      expect(loadSettings(storage)).toMatchObject({ netMode: 'rollback', sound: false });
+    }
+    for (const netMode of ['rollback', 'host'] as const) {
+      saveSettings({ ...defaultSettings(), netMode }, storage);
+      expect(loadSettings(storage).netMode).toBe(netMode);
+    }
+  });
+
   it('defaults invalid layouts to auto and preserves valid choices', () => {
     const storage = memoryStorage();
     for (const layout of [undefined, null, 'invalid', 1]) {

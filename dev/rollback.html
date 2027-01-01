@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pune 2 rollback fixture</title>
+    <style>
+      html, body { margin: 0; width: 100%; height: 100%; background: #080d16; }
+      canvas { display: block; width: 100%; height: 100%; }
+      aside { position: fixed; top: .5rem; left: .5rem; color: white; font: 14px sans-serif; }
+    </style>
+  </head>
+  <body>
+    <canvas id="arena"></canvas>
+    <aside>
+      <button id="restart">Restart / enable audio</button>
+      <p id="status">Starting renderer…</p>
+      <p>One predicted pickup is discarded and replayed; only the confirmed pickup should pulse and sound once.</p>
+    </aside>
+    <script type="module" src="./rollback.ts"></script>
+  </body>
+</html>

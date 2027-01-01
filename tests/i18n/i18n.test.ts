@@ -25,6 +25,19 @@ describe('language', () => {
     unsubscribe();
   });
 
+  it('provides WebRTC notices and the web link label in both languages', () => {
+    expect([en.onlineUnavailable, en.phoneUnavailable, en.webVersion]).toEqual([
+      'Online play is unavailable because WebRTC is not supported. Try the ',
+      'Phone controllers are unavailable because WebRTC is not supported.',
+      'web version',
+    ]);
+    expect([fr.onlineUnavailable, fr.phoneUnavailable, fr.webVersion]).toEqual([
+      'Le jeu en ligne est indisponible car WebRTC n’est pas pris en charge. Essayez la ',
+      'Les manettes téléphone sont indisponibles car WebRTC n’est pas pris en charge.',
+      'version web',
+    ]);
+  });
+
   it('translates known errors without changing their English identity', () => {
     const error = new TextError('matchStarted');
     setLanguage('fr');

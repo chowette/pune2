@@ -3,6 +3,7 @@ import type { MatchConfig, MatchInputs, PlayerSlot, SimEvent, SimState, TickInpu
 
 export type PeerId = string;
 export type RoomCode = string;
+export type NetMode = 'rollback' | 'host';
 /** Positive, host-assigned sequence number within a lobby. */
 export type MatchEpoch = number;
 
@@ -38,6 +39,8 @@ export interface LobbyView {
   readonly computers?: readonly LobbyComputer[];
   readonly matchRunning: boolean;
   readonly settings: MatchConfig;
+  /** Absent on older hosts, which use host-authoritative networking. */
+  readonly netMode?: NetMode;
 }
 
 /** UI actions are asynchronous because joining can fail or be refused by the host. */
@@ -86,12 +89,26 @@ export interface SnapshotCodec {
 }
 
 export type MatchMessage = { readonly epoch: MatchEpoch } & (
-  | { readonly type: 'start'; readonly seed: number; readonly config: MatchConfig; readonly slots: readonly SlotAssignment[] }
-  | { readonly type: 'input'; readonly changes: readonly InputChange[] }
+  | { readonly type: 'start'; readonly seed: number; readonly config: MatchConfig; readonly slots: readonly SlotAssignment[];
+      /** Absent means host-authoritative networking. */
+      readonly netMode?: NetMode }
+  | { readonly type: 'input'; readonly changes: readonly InputChange[]; readonly throughTick?: number }
+  /** Rollback host to one input owner: resend finalized input starting at this tick. */
+  | { readonly type: 'resend-request'; readonly tick: number }
   | { readonly type: 'ticks'; readonly ticks: readonly HostTick[] }
   | { readonly type: 'hash'; readonly tick: number; readonly hash: string }
   | { readonly type: 'snapshot-request'; readonly tick: number }
-  | { readonly type: 'snapshot'; readonly tick: number; readonly snapshot: string }
+  | { readonly type: 'snapshot'; readonly tick: number; readonly snapshot: string;
+      /** Changes after the snapshot tick. */
+      readonly changes?: readonly InputChange[];
+      /** Each input owner's watermark covered by the snapshot and changes. */
+      readonly throughTicks?: readonly { readonly peerId: PeerId; readonly throughTick: number }[];
+      readonly dropped?: readonly { readonly peerId: PeerId; readonly leaveTick: number }[] }
+  /** Host-agreed departure and the departing peer's changes through leaveTick. */
+  | { readonly type: 'peer-drop'; readonly peerId: PeerId; readonly leaveTick: number;
+      readonly changes: readonly InputChange[] }
+  /** A guest left the match without closing its transport. */
+  | { readonly type: 'match-quit' }
   | { readonly type: 'pause'; readonly pauseId: number; readonly names: readonly string[] }
   | { readonly type: 'resume'; readonly pauseId: number; readonly countdownMs: number }
   | { readonly type: 'resume-request'; readonly pauseId: number }

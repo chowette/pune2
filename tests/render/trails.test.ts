@@ -1,9 +1,12 @@
-import { DynamicDrawUsage, Group, Mesh, Scene, type BufferAttribute } from 'three/webgpu';
+import { DynamicDrawUsage, Group, Mesh, Scene, type BufferAttribute, type MeshBasicMaterial } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { createFixture } from '../../dev/fixtures';
 import { Heads } from '../../src/render/heads';
 import { Trails } from '../../src/render/trails';
 import { TICK_RATE, TRAIL_WIDTH } from '../../src/sim/constants';
+import { stepMatch } from '../../src/sim/match';
+import { createRollbackBuffer } from '../../src/sim/rollback';
+import { INPUT_LEFT } from '../../src/sim/types';
 
 function meshes(scene: Scene): Mesh[] {
   return scene.children.filter((child) => child instanceof Mesh);
@@ -284,6 +287,130 @@ describe('Trails', () => {
     state.trails.pop();
     trails.update(state);
     expect(meshes(scene).map((ribbon) => ribbon.geometry.drawRange.count)).toEqual([6]);
+    trails.dispose();
+  });
+
+  it.each([0, 2])('rebuilds after rollback and re-simulation ending %i ticks later', (extra) => {
+    const state = createFixture();
+    state.trails = [];
+    state.worms.forEach((worm, index) => {
+      worm.position = { x: 100, y: 120 + index * 120, z: 0 };
+      worm.heading = { x: 1, y: 0, z: 0 };
+      worm.ticksUntilGap = 1000;
+    });
+    const buffer = createRollbackBuffer(state, 12);
+    for (let i = 0; i < 8; i += 1) {
+      stepMatch(state, [0, 0]);
+      buffer.save(state);
+    }
+    const oldTick = state.tick;
+    const scene = new Scene();
+    const trails = new Trails(scene);
+    trails.update(state);
+    const old = meshes(scene);
+    const oldPositions = old.map((mesh) => Array.from(positions(mesh).array));
+
+    buffer.restore(state, oldTick - 5);
+    trails.rollbackTo(state.tick);
+    expect(old.every((mesh) => mesh.parent === null)).toBe(true);
+    for (let i = 0; i < 5 + extra; i += 1) {
+      stepMatch(state, [INPUT_LEFT, 0]);
+      buffer.save(state);
+    }
+    trails.update(state);
+    expect(state.tick).toBe(oldTick + extra);
+    expect(Array.from(positions(meshes(scene)[0]).array)).not.toEqual(oldPositions[0]);
+
+    // Both ribbons and their end caps must match a fresh build of the corrected state.
+    const freshScene = new Scene();
+    const fresh = new Trails(freshScene);
+    fresh.update(state);
+    for (const [index, ribbon] of meshes(scene).entries()) {
+      const expected = meshes(freshScene)[index];
+      for (const [actualPart, expectedPart] of [[ribbon, expected], [ribbon.children[0] as Mesh, expected.children[0] as Mesh]]) {
+        expect(actualPart.geometry.drawRange).toEqual(expectedPart.geometry.drawRange);
+        const count = actualPart.geometry.drawRange.count * 3;
+        expect(positions(actualPart).array.slice(0, count)).toEqual(positions(expectedPart).array.slice(0, count));
+      }
+    }
+    fresh.dispose();
+    trails.dispose();
+  });
+
+  it.each([
+    [4, 5],
+    [8, 5],
+    [8, 1],
+  ])('rebuilds the restored clear fade at mark %i after a rollback to tick %i', (restoredMark, rollbackTick) => {
+    const state = createFixture();
+    const scene = new Scene();
+    const trails = new Trails(scene);
+    const piece = (tick: number, y: number) => ({
+      owner: 0, stroke: tick, tick, width: 4,
+      from: { x: 10, y, z: 0 }, to: { x: 30, y, z: 0 },
+    });
+    state.tick = 3;
+    state.trails = [piece(2, 20)];
+    trails.update(state);
+    state.tick = 4;
+    state.clearedBeforeTick = 4;
+    state.trails.push(piece(4, 40), piece(6, 60));
+    trails.update(state);
+    state.tick = 8;
+    state.clearedBeforeTick = 8;
+    state.trails.push(piece(8, 80));
+    trails.update(state);
+
+    // The correction is rendered in a single update, even if it crosses both observed Clears.
+    trails.rollbackTo(rollbackTick);
+    state.tick = 10;
+    state.clearedBeforeTick = restoredMark;
+    state.trails = [piece(2, 20), piece(4, 40), piece(6, 65), piece(8, 85)];
+    trails.update(state);
+
+    const fading = scene.getObjectByName('cleared-trails') as Group;
+    const ribbon = fading.children[0] as Mesh;
+    expect((ribbon.material as MeshBasicMaterial).opacity).toBeCloseTo(1 - (11 - restoredMark) / (TICK_RATE / 2));
+    expect(covers(ribbon, 20, restoredMark === 4 ? 20 : 65)).toBe(true);
+    expect(covers(ribbon, 20, restoredMark === 4 ? 60 : 20)).toBe(false);
+    expect(covers(ribbon, 20, 60)).toBe(false);
+    expect(ribbon.geometry.drawRange.count).toBe(restoredMark === 4 ? 6 : 12);
+    trails.dispose();
+  });
+
+  it.each([
+    { observedMarks: [5], rollbackTick: 3, restoredMark: 6, fadingTicks: [1, 2, 3, 4, 5] },
+    { observedMarks: [5, 9], rollbackTick: 1, restoredMark: 10, fadingTicks: [5, 6, 7, 8, 9] },
+  ])('rebuilds the fade when a Clear moves from $observedMarks to $restoredMark', ({
+    observedMarks, rollbackTick, restoredMark, fadingTicks,
+  }) => {
+    const state = createFixture();
+    const scene = new Scene();
+    const trails = new Trails(scene);
+    const pieces = Array.from({ length: 11 }, (_, i) => {
+      const tick = i + 1;
+      const y = tick * 10;
+      return {
+        owner: 0, stroke: tick, tick, width: 4,
+        from: { x: 10, y, z: 0 }, to: { x: 30, y, z: 0 },
+      };
+    });
+    for (const mark of observedMarks) {
+      state.tick = mark - 1;
+      state.clearedBeforeTick = mark;
+      state.trails = pieces.slice(0, state.tick);
+      trails.update(state);
+    }
+
+    trails.rollbackTo(rollbackTick);
+    state.tick = 12;
+    state.clearedBeforeTick = restoredMark;
+    state.trails = pieces;
+    trails.update(state);
+
+    const fading = scene.getObjectByName('cleared-trails') as Group;
+    const ribbon = fading.children[0] as Mesh;
+    expect(pieces.filter(({ tick }) => covers(ribbon, 20, tick * 10)).map(({ tick }) => tick)).toEqual(fadingTicks);
     trails.dispose();
   });
 });

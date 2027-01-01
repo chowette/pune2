@@ -40,7 +40,10 @@ const hostGlobals = Object.keys({ ...globals.browser, ...globals.node })
   .filter((name) => !Object.hasOwn(globals.es2022, name));
 
 export default defineConfig(
-  { ignores: ['dist/**', 'coverage/**', 'spike/tauri/dist/**', 'spike/tauri/src-tauri/{gen,target}/**'] },
+  { ignores: [
+    'dist/**', 'coverage/**', 'src-tauri/{gen,target}/**',
+    'spike/tauri/dist/**', 'spike/tauri/src-tauri/{gen,target}/**',
+  ] },
   js.configs.recommended,
   tseslint.configs.recommended,
   {

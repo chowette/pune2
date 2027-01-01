@@ -66,6 +66,7 @@ export function defaultSettings(): Settings {
     look: 'neon',
     layout: 'auto',
     sound: true,
+    netMode: 'rollback',
   };
 }
 
@@ -148,6 +149,7 @@ export function loadSettings(storage: Pick<Storage, 'getItem'> = localStorage): 
       layout: saved.layout === 'desktop' || saved.layout === 'phone' || saved.layout === 'tablet'
         ? saved.layout : 'auto',
       sound: typeof saved.sound === 'boolean' ? saved.sound : defaults.sound,
+      netMode: saved.netMode === 'host' || saved.netMode === 'rollback' ? saved.netMode : defaults.netMode,
       ...(saved.language === 'en' || saved.language === 'fr' ? { language: saved.language } : {}),
     };
   } catch {

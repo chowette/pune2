@@ -1,4 +1,5 @@
 import type { CapturedGamepadControl, GamepadInput } from '../../input/gamepad';
+import { isTauri, WEB_VERSION_URL } from '../../desktop';
 import { t } from '../../i18n';
 import type { Binding, GamepadControl } from '../../input/types';
 import type { ControllerView } from '../../net/protocol';
@@ -39,6 +40,7 @@ export function createBindingsSection(
   gamepad?: Pick<GamepadInput, 'captureNextControl'>,
   page?: string | URL,
   secureContext = true,
+  webRtcAvailable = true,
 ): BindingsSection {
   let bindings: Binding[] = [];
   let activeSlots: readonly boolean[] = [];
@@ -213,8 +215,11 @@ export function createBindingsSection(
       phoneInfo.replaceChildren();
       if (binding.kind === 'phone' && activeSlots[slot]) {
         const view = controllers.get(slot);
-        if (!secureContext) phoneInfo.textContent = t('phoneSecure');
-        else if (view) phoneInfo.append(createPhoneSlot(phoneInfo.ownerDocument, page ?? window.location.href, view));
+        if (!webRtcAvailable) phoneInfo.textContent = t('phoneUnavailable');
+        else if (!secureContext) phoneInfo.textContent = t('phoneSecure');
+        else if (view) phoneInfo.append(createPhoneSlot(
+          phoneInfo.ownerDocument, isTauri() ? WEB_VERSION_URL : page ?? window.location.href, view,
+        ));
         else phoneInfo.textContent = t('phoneWaiting');
       }
       for (const direction of ['left', 'right'] as const) {

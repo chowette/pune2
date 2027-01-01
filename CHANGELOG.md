@@ -1,5 +1,12 @@
 # Changelog - Pune 2
 
+## 0.10.0 - 2027-01-01
+
+- Online steering responds immediately. Hosts can choose the new rollback
+  mode or the previous host mode.
+- Clear board now also removes the heads of eliminated worms.
+- An eliminated worm's head no longer changes size when its width bonus runs out.
+
 ## 0.9.0 - 2026-12-26
 
 - Added direct phone and tablet touch play, with installable home-screen icons,
