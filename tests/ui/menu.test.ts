@@ -855,11 +855,11 @@ describe('LM-F3 keyboard navigation', () => {
     expect(range.value).toBe('101');
     expect(loadSettings(store).options.speedPercent).toBe(101);
     select.focus();
-    expect(key(shell, 'ArrowRight')).toBe(true);
-    expect(select.value).toBe('random');
-    expect(loadSettings(store).options.startMode).toBe('random');
-    key(shell, 'ArrowLeft');
-    expect(loadSettings(store).options.startMode).toBe('toward-center');
+    expect(key(shell, 'ArrowLeft')).toBe(true);
+    expect(select.value).toBe('aim');
+    expect(loadSettings(store).options.startMode).toBe('aim');
+    key(shell, 'ArrowRight');
+    expect(loadSettings(store).options.startMode).toBe('aim-random');
     gameplay.open = false;
     gameplay.children[0].focus();
     key(shell, 'ArrowDown');
@@ -1162,10 +1162,10 @@ describe('LM-G4 menu cues', () => {
     const { select, value, range } = optionRows(root);
     onCue.mockClear();
     select.focus();
+    key(shell, 'ArrowLeft');
     key(shell, 'ArrowRight');
-    key(shell, 'ArrowLeft');
-    key(shell, 'ArrowLeft');
-    expect(onCue.mock.calls).toEqual([['up'], ['down']]);
+    key(shell, 'ArrowRight');
+    expect(onCue.mock.calls).toEqual([['down'], ['up']]);
     onCue.mockClear();
     range.focus();
     key(shell, 'ArrowRight');
@@ -1641,7 +1641,7 @@ describe('M2-WU4 menu', () => {
     for (const startMode of ['toward-center', 'random', 'aim', 'aim-random'] as const) {
       for (const aimDurationTicks of [MIN_AIM_DURATION_TICKS, MAX_AIM_DURATION_TICKS]) {
         expect(buildMatchConfig({ ...settings, options: { ...settings.options, startMode, aimDurationTicks } }))
-          .toMatchObject({ startMode, aimDurationTicks, speedPercent: 100, gapSizePercent: 100, gapFrequencyPercent: 100 });
+          .toMatchObject({ startMode, aimDurationTicks, speedPercent: 100, gapSizePercent: 200, gapFrequencyPercent: 250 });
       }
     }
     for (const aimDurationTicks of [MIN_AIM_DURATION_TICKS - 1, MAX_AIM_DURATION_TICKS + 1, 60.5, NaN]) {
@@ -1683,8 +1683,9 @@ describe('M2-WU4 menu', () => {
       const label = t(key);
       const slider = labeled(gameplay!, label);
       const output = labeled(gameplay!, `${label} value`);
-      expect(slider).toMatchObject({ type: 'range', min: String(min), max: String(max), step: '1', value: '100' });
-      expect(output.textContent).toBe('100 %');
+      const value = { speedPercent: 100, gapSizePercent: 200, gapFrequencyPercent: 250 }[key];
+      expect(slider).toMatchObject({ type: 'range', min: String(min), max: String(max), step: '1', value: String(value) });
+      expect(output.textContent).toBe(`${value} %`);
       slider.value = String(max);
       slider.dispatch('input');
       expect(output.textContent).toBe(`${max} %`);
@@ -1786,8 +1787,8 @@ describe('M2-WU4 menu', () => {
     labeled(root, 'Increase aim duration').click();
     labeled(root, 'Decrease aim duration').click();
     const arena = labeled(root, 'Arena mode');
-    expect(arena.value).toBe('walls');
-    arena.value = 'wrap-around';
+    expect(arena.value).toBe('wrap-around');
+    arena.value = 'walls';
     arena.dispatch('change');
     const obstacles = labeled(root, 'Obstacles');
     expect(obstacles.checked).toBe(false);
@@ -1816,7 +1817,7 @@ describe('M2-WU4 menu', () => {
     expect(onStart).toHaveBeenCalledOnce();
     expect(onStart.mock.calls[0][0]).toMatchObject({
       startMode: 'aim', aimDurationTicks: 180,
-      arenaMode: 'wrap-around', obstacles: true,
+      arenaMode: 'walls', obstacles: true,
       speedPercent: 75, gapSizePercent: 60, gapFrequencyPercent: 50,
       slots: expect.arrayContaining([expect.objectContaining({ active: true, name: 'Rider', color: pickedColor })]),
     });
@@ -1825,7 +1826,7 @@ describe('M2-WU4 menu', () => {
     expect(onStart.mock.calls[0][0]).not.toHaveProperty('performance');
     expect(loadSettings(store)).toEqual(shell.getSettings());
     expect(loadSettings(store)).toMatchObject({
-      look: 'oldschool', glow: 'off', performance: 'low', options: { arenaMode: 'wrap-around', obstacles: true },
+      look: 'oldschool', glow: 'off', performance: 'low', options: { arenaMode: 'walls', obstacles: true },
     });
     expect(onSettingsChange).toHaveBeenLastCalledWith(shell.getSettings());
     const reloadedRoot = setupRoot();
@@ -1839,7 +1840,7 @@ describe('M2-WU4 menu', () => {
       expect(labeled(reloadedRoot, label).value).toBe(String(min));
       expect(labeled(reloadedRoot, `${label} value`).textContent).toBe(`${min} %`);
     }
-    expect(labeled(reloadedRoot, 'Arena mode').value).toBe('wrap-around');
+    expect(labeled(reloadedRoot, 'Arena mode').value).toBe('walls');
     expect(labeled(reloadedRoot, 'Obstacles').checked).toBe(true);
     shell.dispose();
     expect(root.children).toHaveLength(0);

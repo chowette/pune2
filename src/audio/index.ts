@@ -76,6 +76,9 @@ export function createGameAudio(options: AudioOptions = {}): GameAudio {
   }
 
   function onGesture(): void {
+    // Escape, modifier keys and the start of a touch are not user activations: a context
+    // created or resumed then stays blocked and logs an autoplay warning.
+    if (globalThis.navigator?.userActivation?.hasBeenActive === false) return;
     // The browser may refuse the first resume, or interrupt the context later: retry each time.
     if (context && context.state !== 'running') void context.resume().catch(() => undefined);
     void unlock();

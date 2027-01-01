@@ -84,6 +84,7 @@ export const en = {
   checkAll: 'Check all',
   uncheckAll: 'Uncheck all',
   resetValues: 'Reset values',
+  crazy: 'Crazy',
   fast: 'Fast',
   slow: 'Slow',
   thin: 'Thin',

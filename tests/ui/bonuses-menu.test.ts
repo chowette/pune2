@@ -19,6 +19,8 @@ class ElementStub {
   value = '';
   textContent = '';
   setAttribute(name: string, value: string): void { this.attributes[name] = value; }
+  readonly dispatched: string[] = [];
+  dispatchEvent(event: Event): void { this.dispatched.push(event.type); }
   private onChange = () => {};
   private onClick = () => {};
 
@@ -90,6 +92,22 @@ describe('Bonuses menu', () => {
     expect(settings.options.bonuses.kinds).toEqual(BONUS_KINDS);
   });
 
+  it('applies the Crazy preset from disabled bonuses and reports the change to the menu', () => {
+    const settings = defaultSettings();
+    settings.options.bonuses = { ...settings.options.bonuses, kinds: ['slow'], widthStrength: 2 };
+    const section = createBonusesSection();
+    const { buttons } = mount(section);
+    section.read(settings);
+    const crazy = buttons.find((button) => button.textContent === 'Crazy')!;
+    crazy.click();
+    expect(section.write(settings).options.bonuses).toEqual({
+      enabled: true, kinds: BONUS_KINDS, maxStacks: 5, widthStrength: 2, fastFactor: 2, slowFactor: 0.5,
+      spawnIntervalSeconds: 1, maxPickups: 10,
+    });
+    expect(crazy.dispatched).toEqual(['change']);
+    expect(buttons.every((button) => !button.disabled)).toBe(true);
+  });
+
   it('locks both controls and writes while read-only, including before mount', () => {
     const settings = defaultSettings();
     settings.options.bonuses = { ...settings.options.bonuses, enabled: true, kinds: ['slow'] };
@@ -136,8 +154,10 @@ describe('Bonuses menu', () => {
       ...reset.options.bonuses, kinds: [],
     } } });
     enabled.click();
-    expect(buttons.every((button) => button.disabled)).toBe(true);
-    for (const button of buttons) button.click();
+    // Crazy stays usable because it turns bonuses on.
+    const others = buttons.filter((button) => button.textContent !== 'Crazy');
+    expect(others.every((button) => button.disabled)).toBe(true);
+    for (const button of others) button.click();
     expect(section.write(settings).options.bonuses).toEqual({ ...reset.options.bonuses, enabled: false, kinds: [] });
   });
 });

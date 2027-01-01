@@ -88,6 +88,7 @@ export const fr: Translations<typeof en> = {
   checkAll: 'Tout cocher',
   uncheckAll: 'Tout décocher',
   resetValues: 'Réinitialiser les valeurs',
+  crazy: 'Dingue',
   fast: 'Rapide',
   slow: 'Lent',
   thin: 'Mince',

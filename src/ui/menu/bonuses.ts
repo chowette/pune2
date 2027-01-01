@@ -6,6 +6,11 @@ import { BONUS_OPTIONS, defaultSettings, validBonusValue } from '../settings';
 import type { MenuSection } from '../types';
 import './bonuses.css';
 
+// Width strength is not part of the preset and keeps the player's value.
+const CRAZY_VALUES: Partial<Record<(typeof BONUS_OPTIONS)[number]['key'], number>> = {
+  maxStacks: 5, fastFactor: 2, slowFactor: 0.5, spawnIntervalSeconds: 1, maxPickups: 10,
+};
+
 export function createBonusesSection(): MenuSection {
   let enabled: HTMLInputElement | undefined;
   let readOnly = false;
@@ -13,11 +18,24 @@ export function createBonusesSection(): MenuSection {
   const values = new Map<(typeof BONUS_OPTIONS)[number]['key'], HTMLInputElement>();
   const outputs = new Map<(typeof BONUS_OPTIONS)[number]['key'], HTMLOutputElement>();
   const buttons: HTMLButtonElement[] = [];
+  let crazy: HTMLButtonElement;
   const labels: (() => void)[] = [];
+
+  function setValues(next: typeof CRAZY_VALUES): void {
+    for (const [key, input] of values) {
+      const value = next[key];
+      if (value === undefined) continue;
+      input.value = String(value);
+      const output = outputs.get(key);
+      if (output) output.textContent = formatNumber(Number(input.value), Number(input.step) < 1 ? 1 : 0);
+    }
+  }
 
   function updateDisabled(): void {
     if (!enabled) return;
     enabled.disabled = readOnly;
+    // Usable while bonuses are off, since it turns them on.
+    crazy.disabled = readOnly;
     for (const input of kinds.values()) input.disabled = readOnly || !enabled.checked;
     for (const input of values.values()) input.disabled = readOnly || !enabled.checked;
     for (const button of buttons) button.disabled = readOnly || !enabled.checked;
@@ -56,13 +74,22 @@ export function createBonusesSection(): MenuSection {
         const element = doc.createElement('button');
         element.type = 'button';
         labels.push(() => { element.textContent = text(); });
-        element.addEventListener('click', action);
+        element.addEventListener('click', () => {
+          action();
+          // The menu saves on change events, which scripted edits do not emit.
+          const EventConstructor = doc.defaultView?.Event ?? Event;
+          element.dispatchEvent(new EventConstructor('change', { bubbles: true }));
+        });
+        return element;
+      }
+      function bonusButton(text: () => string, action: () => void): HTMLButtonElement {
+        const element = button(text, action);
         buttons.push(element);
         return element;
       }
       choices.append(
-        button(() => t('checkAll'), () => { for (const input of kinds.values()) input.checked = true; }),
-        button(() => t('uncheckAll'), () => { for (const input of kinds.values()) input.checked = false; }),
+        bonusButton(() => t('checkAll'), () => { for (const input of kinds.values()) input.checked = true; }),
+        bonusButton(() => t('uncheckAll'), () => { for (const input of kinds.values()) input.checked = false; }),
       );
       const group = doc.createElement('div');
       group.className = 'menu-bonuses';
@@ -90,14 +117,19 @@ export function createBonusesSection(): MenuSection {
         values.set(option.key, input);
         outputs.set(option.key, output);
       }
-      group.append(button(() => t('resetValues'), () => {
-        const defaults = defaultSettings().options.bonuses;
-        for (const [key, input] of values) {
-          input.value = String(defaults[key]);
-          const output = outputs.get(key);
-          if (output) output.textContent = formatNumber(Number(input.value), Number(input.step) < 1 ? 1 : 0);
-        }
-      }));
+      const presets = doc.createElement('div');
+      presets.className = 'menu-bonuses__presets';
+      crazy = button(() => t('crazy'), () => {
+        enabled!.checked = true;
+        for (const input of kinds.values()) input.checked = true;
+        setValues(CRAZY_VALUES);
+        updateDisabled();
+      });
+      presets.append(
+        bonusButton(() => t('resetValues'), () => setValues(defaultSettings().options.bonuses)),
+        crazy,
+      );
+      group.append(presets);
       root.append(group);
       labels.forEach((update) => update());
       updateDisabled();
@@ -106,11 +138,7 @@ export function createBonusesSection(): MenuSection {
       if (!enabled) return;
       enabled.checked = settings.options.bonuses.enabled;
       for (const [kind, input] of kinds) input.checked = settings.options.bonuses.kinds.includes(kind);
-      for (const [key, input] of values) {
-        input.value = String(settings.options.bonuses[key]);
-        const output = outputs.get(key);
-        if (output) output.textContent = formatNumber(Number(input.value), Number(input.step) < 1 ? 1 : 0);
-      }
+      setValues(settings.options.bonuses);
       updateDisabled();
     },
     relabel() { labels.forEach((update) => update()); },

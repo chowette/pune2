@@ -137,24 +137,24 @@ describe('settings', () => {
     const defaults = defaultSettings();
     const options = { startMode: 'random', aimDurationTicks: 60 };
     storage.setItem(SETTINGS_KEY, JSON.stringify({ ...defaults, options }));
-    expect(loadSettings(storage).options).toEqual({ ...defaults.options, ...options, arenaMode: 'walls', obstacles: false });
+    expect(loadSettings(storage).options).toEqual({ ...defaults.options, ...options, arenaMode: 'wrap-around', obstacles: false });
     storage.setItem(SETTINGS_KEY, JSON.stringify({
       ...defaults, options: { ...options, arenaMode: 'invalid', obstacles: 'true' },
     }));
-    expect(loadSettings(storage).options).toEqual({ ...defaults.options, ...options, arenaMode: 'walls', obstacles: false });
-    storage.setItem(SETTINGS_KEY, JSON.stringify({
-      ...defaults, options: { ...options, arenaMode: 'wrap-around', obstacles: false },
-    }));
     expect(loadSettings(storage).options).toEqual({ ...defaults.options, ...options, arenaMode: 'wrap-around', obstacles: false });
+    storage.setItem(SETTINGS_KEY, JSON.stringify({
+      ...defaults, options: { ...options, arenaMode: 'walls', obstacles: false },
+    }));
+    expect(loadSettings(storage).options).toEqual({ ...defaults.options, ...options, arenaMode: 'walls', obstacles: false });
   });
 
   it('validates each gameplay setting independently, using simulation defaults and bounds', () => {
     const storage = memoryStorage();
     const defaults = defaultSettings();
     expect(defaults.options).toEqual({
-      startMode: 'toward-center', aimDurationTicks: DEFAULT_AIM_DURATION_TICKS,
-      speedPercent: 100, gapSizePercent: 100, gapFrequencyPercent: 100,
-      arenaMode: 'walls', obstacles: false,
+      startMode: 'aim-random', aimDurationTicks: DEFAULT_AIM_DURATION_TICKS,
+      speedPercent: 100, gapSizePercent: 200, gapFrequencyPercent: 250,
+      arenaMode: 'wrap-around', obstacles: false,
       bonuses: defaults.options.bonuses,
     });
     expect(GAMEPLAY_SLIDERS).toEqual([
@@ -163,7 +163,7 @@ describe('settings', () => {
       { key: 'gapFrequencyPercent', min: 50, max: 800 },
     ]);
     storage.setItem(SETTINGS_KEY, JSON.stringify({ options: { gapIntervalPercent: 200 } }));
-    expect(loadSettings(storage).options.gapFrequencyPercent).toBe(100);
+    expect(loadSettings(storage).options.gapFrequencyPercent).toBe(250);
     for (const mode of ['toward-center', 'random', 'aim', 'aim-random']) {
       storage.setItem(SETTINGS_KEY, JSON.stringify({ options: { ...defaults.options, startMode: mode } }));
       expect(loadSettings(storage).options.startMode).toBe(mode);
@@ -205,21 +205,21 @@ describe('settings', () => {
   it('defaults missing or invalid glow and performance independently', () => {
     const storage = memoryStorage();
     const defaults = defaultSettings();
-    expect(defaults).toMatchObject({ glow: 'high', performance: 'high' });
+    expect(defaults).toMatchObject({ glow: 'low', performance: 'high' });
     for (const glow of ['off', 'low', 'high'] as const) {
       storage.setItem(SETTINGS_KEY, JSON.stringify({ ...defaults, glow }));
       expect(loadSettings(storage).glow).toBe(glow);
     }
     // Saved by earlier versions, where 'medium' was a glow level.
     storage.setItem(SETTINGS_KEY, JSON.stringify({ ...defaults, glow: 'medium' }));
-    expect(loadSettings(storage).glow).toBe('high');
+    expect(loadSettings(storage).glow).toBe('low');
     for (const performance of ['low', 'medium', 'high'] as const) {
       storage.setItem(SETTINGS_KEY, JSON.stringify({ ...defaults, performance }));
       expect(loadSettings(storage).performance).toBe(performance);
     }
     for (const invalid of [undefined, null, '', 'ultra', 0, false, {}]) {
       storage.setItem(SETTINGS_KEY, JSON.stringify({ ...defaults, glow: invalid, performance: 'low' }));
-      expect(loadSettings(storage)).toMatchObject({ glow: 'high', performance: 'low' });
+      expect(loadSettings(storage)).toMatchObject({ glow: 'low', performance: 'low' });
       storage.setItem(SETTINGS_KEY, JSON.stringify({ ...defaults, glow: 'off', performance: invalid }));
       expect(loadSettings(storage)).toMatchObject({ glow: 'off', performance: 'high' });
     }

@@ -329,6 +329,21 @@ describe('game audio', () => {
     audio.dispose();
   });
 
+  it('creates no context for events that the browser does not count as a user activation', () => {
+    const userActivation = { hasBeenActive: false };
+    vi.stubGlobal('navigator', { userActivation });
+    const createContext = vi.fn(() => fakeContext().context);
+    const target = new EventTarget();
+    const audio = createGameAudio({ createContext, loadSound: async () => ({}) as AudioBuffer, gestureTarget: target });
+    target.dispatchEvent(new Event('keydown'));
+    expect(createContext).not.toHaveBeenCalled();
+    userActivation.hasBeenActive = true;
+    target.dispatchEvent(new Event('pointerup'));
+    expect(createContext).toHaveBeenCalledOnce();
+    audio.dispose();
+    vi.unstubAllGlobals();
+  });
+
   it('removes gesture listeners on dispose', () => {
     const target = new EventTarget();
     const createContext = vi.fn();

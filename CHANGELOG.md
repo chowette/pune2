@@ -1,9 +1,15 @@
 # Changelog - Pune 2
 
-## Unreleased
+## 0.11.0 - 2027-01-01
 
 - Desktop apps for macOS, Windows and Linux are available on the GitHub releases
   page.
+- A *Crazy* button in the Bonuses options turns on every pickup, with frequent
+  spawns and strong effects.
+- New defaults: aim from random, wrap-around arena, bigger and more frequent
+  gaps, and low glow. Choices you already saved are kept.
+- *Check all*, *Uncheck all* and *Reset values* in the Bonuses options are now
+  saved.
 
 ## 0.10.0 - 2027-01-01
 

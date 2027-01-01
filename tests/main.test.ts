@@ -2188,12 +2188,12 @@ it('edits ranges and selects with pad actions and leaves text inputs spatially',
   let selectChange = 0;
   select.addEventListener('input', () => { selectInput++; });
   select.addEventListener('change', () => { selectChange++; });
-  pad.buttons[15].pressed = true;
+  pad.buttons[14].pressed = true;
   app.frame();
-  expect(select.value).toBe('random');
+  expect(select.value).toBe('aim');
   expect([selectInput, selectChange]).toEqual([1, 1]);
-  expect(loadSettings(app.store).options.startMode).toBe('random');
-  pad.buttons[15].pressed = false;
+  expect(loadSettings(app.store).options.startMode).toBe('aim');
+  pad.buttons[14].pressed = false;
   app.frame();
   const number = app.element('Aim duration (seconds)');
   position(number.parent!.parent!, 0, 60);
@@ -2633,7 +2633,12 @@ it('holds the match result on screen before returning to the menu', async () => 
     state.worms[1].score = 9;
     return startLoop(state, ...args);
   });
-  const app = await boot();
+  // Walls: the first worm has to die at the left edge.
+  const store = storage();
+  const settings = defaultSettings();
+  settings.options.arenaMode = 'walls';
+  saveSettings(settings, store);
+  const app = await boot(store);
   const frames: FrameRequestCallback[] = [];
   vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => { frames.push(frame); return frames.length; });
   vi.stubGlobal('cancelAnimationFrame', vi.fn());
