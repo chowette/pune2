@@ -13,6 +13,9 @@ concurrency:
 
 jobs:
   build:
+    # Only the public repository has Pages; the private one just carries this file.
+    # deploy needs build, so it is skipped too.
+    if: github.repository == 'chowette/pune2'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

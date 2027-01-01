@@ -1,5 +1,10 @@
 # Changelog - Pune 2
 
+## Unreleased
+
+- Desktop apps for macOS, Windows and Linux are available on the GitHub releases
+  page.
+
 ## 0.10.0 - 2027-01-01
 
 - Online steering responds immediately. Hosts can choose the new rollback

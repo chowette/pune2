@@ -73,6 +73,14 @@ full screen:
 On iOS, an invite link may open in Safari rather than in the installed app. Join
 with the room code instead.
 
+## Desktop app
+
+Builds for macOS, Windows and Linux are on the
+[releases page](https://github.com/chowette/pune2/releases). They are not signed
+by a registered developer, so the first launch needs your approval: on macOS,
+under *System Settings > Privacy & Security*; on Windows, with *More info > Run
+anyway*.
+
 ## Run it locally
 
 You need Node.js 20.19+, 22.13+ or 24+.
